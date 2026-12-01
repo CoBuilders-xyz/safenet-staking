@@ -1,6 +1,6 @@
 {
   "schema": "safenet-snapshots-index/1",
-  "previous": "bafybeic75n32mbxyet3ngpfwacig7cwm2gay67pbnn36odhso7rz36aeeq",
+  "previous": "bafybeielupfouk5lrtfdvneriq2z3ochbcxtv3zfub7f2xig3rjaqm4oc4",
   "days": {
     "2026-11-04": {
       "cid": "bafybeigotvi3d4vz4eaqnk3lo5uydh4opkecl3vxklffcnzlw4kwygk4qe",
@@ -176,6 +176,14 @@
       "mainnetBlock": "26524625",
       "gnosisBlock": "49538619",
       "blockTime": "2026-11-30T00:53:23.000Z",
+      "commit": "14b4f6a3973ec3f21b312269180c019ae0030e25"
+    },
+    "2026-12-01": {
+      "cid": "bafybeihs7heaxnlcauvrbojz762nvchiwhqd3jcfohp67ha4apeqmsk4je",
+      "schema": "safenet-snapshot/1",
+      "mainnetBlock": "26531876",
+      "gnosisBlock": "49555784",
+      "blockTime": "2026-12-01T01:07:23.000Z",
       "commit": "14b4f6a3973ec3f21b312269180c019ae0030e25"
     }
   }
