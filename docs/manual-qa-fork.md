@@ -82,7 +82,8 @@ figures come from the subgraphs, and the tool sets no subgraph URL. The interfac
 `VITE_SUBGRAPH_URL_MAINNET` or `VITE_SUBGRAPH_URL_GNOSIS` from the shell or `.env.local` first, key or
 no key. Without one, it reads the Network gateway when `VITE_GRAPH_API_KEY` is set, and shows those
 figures as unavailable when it is not. So where the Overview shows a subgraph figure, it comes from
-that override or from today's Mainnet or Gnosis, never from the fork.
+that override or from today's Mainnet or Gnosis. It reflects the fork only when an override points
+at a graph-node that indexes the fork.
 
 ## MetaMask
 
