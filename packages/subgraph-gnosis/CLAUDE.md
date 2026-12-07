@@ -100,8 +100,8 @@ Neither was seen in those 16 days; the logs cannot show the contract never emits
 SUBGRAPH_URL_GNOSIS=<query URL> pnpm --filter @cobuilders/safenet-subgraph-gnosis test:parity
 ```
 
-Without `SUBGRAPH_URL_GNOSIS` it reads the default in `packages/core/src/subgraphs.ts`, today the
-Studio deployment. `scripts/parity.ts` compares each validator's participation with
+Without `SUBGRAPH_URL_GNOSIS` it reads this subgraph on The Graph Network gateway with
+`GRAPH_API_KEY`, by the ID in `packages/core/src/subgraphs.ts`, and fails when neither is set. `scripts/parity.ts` compares each validator's participation with
 `participation_rate_14d` in SEF's `validator-info.json`, at the commit that last wrote the file.
 The window is SEF's: 14 days ending at the top of that hour, both ends included, by the block the
 ceremony was attested in. The run sums the hourly rows of `GNOSIS_INDEXED_PROGRAMME`, Aegis, inside

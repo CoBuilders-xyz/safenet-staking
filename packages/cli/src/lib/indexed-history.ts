@@ -2,7 +2,7 @@
  * No partial result escapes: malformed pages, stale indexes and failed tails use the full RPC scan.
  */
 import { z } from "zod"
-import { CONTRACTS, SUBGRAPH_STALE_AFTER_SECONDS, withSubgraphFallback } from "@cobuilders/safenet-core"
+import { CONTRACTS, SUBGRAPH_STALE_AFTER_SECONDS } from "@cobuilders/safenet-core"
 import type { Address } from "viem"
 import type { Context } from "./context.js"
 import { subgraphUrl } from "./reward-periods.js"
@@ -117,44 +117,42 @@ async function pages<T extends { id: string }>(
 
 /** Read all account claims and verify their count, payment sum and block boundaries. */
 export async function indexedClaims(ctx: Context, account: Address, head: bigint) {
-  return withSubgraphFallback(subgraphUrl(ctx), async (endpoint) => {
-    const snap = await snapshot(ctx, endpoint, head)
-    const totals = z.object({ rewardAccount: z.object({ claimCount: count, cumulativeClaimed: uint }).nullable() })
-      .safeParse(await query(ctx, endpoint, `{ rewardAccount(id: "${account.toLowerCase()}", ${snap.at}) { claimCount cumulativeClaimed } }`))
-    if (!totals.success) throw new SafenetError("the history subgraph account totals are incomplete")
-    const expected = totals.data.rewardAccount
-    const rows = await pages(ctx, endpoint, "rewardClaims", "id account amount blockNumber timestamp transactionHash", snap.at,
-      `account: "${account.toLowerCase()}"`, claimSchema, expected?.claimCount ?? 0)
-    if (rows.some((r) => r.account !== account.toLowerCase() || r.blockNumber < CONTRACTS.merkleDrop.deployBlock ||
-      r.blockNumber > snap.block || r.timestamp > snap.time) ||
-      rows.reduce((sum, r) => sum + r.amount, 0n) !== (expected?.cumulativeClaimed ?? 0n)) {
-      throw new SafenetError("the history subgraph claims do not match its account or block boundaries")
-    }
-    return { ...snap, rows }
-  })
+  const endpoint = subgraphUrl(ctx)
+  const snap = await snapshot(ctx, endpoint, head)
+  const totals = z.object({ rewardAccount: z.object({ claimCount: count, cumulativeClaimed: uint }).nullable() })
+    .safeParse(await query(ctx, endpoint, `{ rewardAccount(id: "${account.toLowerCase()}", ${snap.at}) { claimCount cumulativeClaimed } }`))
+  if (!totals.success) throw new SafenetError("the history subgraph account totals are incomplete")
+  const expected = totals.data.rewardAccount
+  const rows = await pages(ctx, endpoint, "rewardClaims", "id account amount blockNumber timestamp transactionHash", snap.at,
+    `account: "${account.toLowerCase()}"`, claimSchema, expected?.claimCount ?? 0)
+  if (rows.some((r) => r.account !== account.toLowerCase() || r.blockNumber < CONTRACTS.merkleDrop.deployBlock ||
+    r.blockNumber > snap.block || r.timestamp > snap.time) ||
+    rows.reduce((sum, r) => sum + r.amount, 0n) !== (expected?.cumulativeClaimed ?? 0n)) {
+    throw new SafenetError("the history subgraph claims do not match its account or block boundaries")
+  }
+  return { ...snap, rows }
 }
 
 /** Read every withdrawal, including claimed rows, and verify lifecycle fields and pending totals. */
 export async function indexedWithdrawals(ctx: Context, head: bigint) {
-  return withSubgraphFallback(subgraphUrl(ctx), async (endpoint) => {
-    const snap = await snapshot(ctx, endpoint, head)
-    const totals = z.object({ network: z.object({ withdrawalCount: count, pendingWithdrawals: uint }) })
-      .safeParse(await query(ctx, endpoint, `{ network(id: "1", ${snap.at}) { withdrawalCount pendingWithdrawals } }`))
-    if (!totals.success) throw new SafenetError("the history subgraph network totals are incomplete")
-    const rows = await pages(ctx, endpoint, "withdrawals",
-      "id staker amount claimed initiatedAtBlock initiatedAtTimestamp initiatedTxHash claimedAtBlock claimedAtTimestamp claimedTxHash",
-      snap.at, "", withdrawalSchema, totals.data.network.withdrawalCount)
-    if (rows.some((r) => r.initiatedAtBlock < CONTRACTS.staking.deployBlock || r.initiatedAtBlock > snap.block ||
-      r.initiatedAtTimestamp > snap.time || (r.claimed
-        ? r.claimedAtBlock === null || r.claimedAtTimestamp === null || r.claimedTxHash === null ||
-          r.claimedAtBlock < r.initiatedAtBlock || r.claimedAtBlock > snap.block ||
-          r.claimedAtTimestamp < r.initiatedAtTimestamp || r.claimedAtTimestamp > snap.time
-        : r.claimedAtBlock !== null || r.claimedAtTimestamp !== null || r.claimedTxHash !== null)) ||
-      rows.filter((r) => !r.claimed).reduce((sum, r) => sum + r.amount, 0n) !== totals.data.network.pendingWithdrawals) {
-      throw new SafenetError("the history subgraph withdrawals do not match its totals or block boundaries")
-    }
-    return { ...snap, rows }
-  })
+  const endpoint = subgraphUrl(ctx)
+  const snap = await snapshot(ctx, endpoint, head)
+  const totals = z.object({ network: z.object({ withdrawalCount: count, pendingWithdrawals: uint }) })
+    .safeParse(await query(ctx, endpoint, `{ network(id: "1", ${snap.at}) { withdrawalCount pendingWithdrawals } }`))
+  if (!totals.success) throw new SafenetError("the history subgraph network totals are incomplete")
+  const rows = await pages(ctx, endpoint, "withdrawals",
+    "id staker amount claimed initiatedAtBlock initiatedAtTimestamp initiatedTxHash claimedAtBlock claimedAtTimestamp claimedTxHash",
+    snap.at, "", withdrawalSchema, totals.data.network.withdrawalCount)
+  if (rows.some((r) => r.initiatedAtBlock < CONTRACTS.staking.deployBlock || r.initiatedAtBlock > snap.block ||
+    r.initiatedAtTimestamp > snap.time || (r.claimed
+      ? r.claimedAtBlock === null || r.claimedAtTimestamp === null || r.claimedTxHash === null ||
+        r.claimedAtBlock < r.initiatedAtBlock || r.claimedAtBlock > snap.block ||
+        r.claimedAtTimestamp < r.initiatedAtTimestamp || r.claimedAtTimestamp > snap.time
+      : r.claimedAtBlock !== null || r.claimedAtTimestamp !== null || r.claimedTxHash !== null)) ||
+    rows.filter((r) => !r.claimed).reduce((sum, r) => sum + r.amount, 0n) !== totals.data.network.pendingWithdrawals) {
+    throw new SafenetError("the history subgraph withdrawals do not match its totals or block boundaries")
+  }
+  return { ...snap, rows }
 }
 
 /** Describe the indexed coverage and the RPC tail that makes the result complete at its captured head. */

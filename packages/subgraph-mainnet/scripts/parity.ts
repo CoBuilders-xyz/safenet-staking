@@ -15,11 +15,12 @@
  * network-info.json's other figure, total_transactions_checked, counts Gnosis activity; the
  * Gnosis package reports it.
  *
- *   pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
+ *   GRAPH_API_KEY=<key> pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
  *   SUBGRAPH_URL_MAINNET=<query URL> pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
  *
- * Without SUBGRAPH_URL_MAINNET the run reads the default in packages/core, the Studio deployment
- * of this subgraph: subgraphEndpoint in packages/core resolves it, the same way for both chains.
+ * Without SUBGRAPH_URL_MAINNET the run reads this subgraph on The Graph Network gateway, with
+ * GRAPH_API_KEY in a header, and fails when neither is set: subgraphEndpoint in packages/core
+ * resolves it, the same way for both chains.
  *
  * The states, from ParityState in packages/core:
  *   PASS            the total is SEF's, to the wei                                 exit 0

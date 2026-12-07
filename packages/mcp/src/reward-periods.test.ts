@@ -93,24 +93,34 @@ test("GraphQL provider errors remain fixed and private in all MCP content", asyn
   } finally { await s.close() }
 })
 
-test("MCP reward history falls back to Studio and surfaces double failure", async () => {
-  for (const bothFail of [false, true]) {
+test("MCP reward history reads the gateway with GRAPH_API_KEY, and a failed gateway leaves the periods unavailable", async () => {
+  for (const down of [false, true]) {
     const fake = fakeLibrary({ ...library, createContext: (options) => ({
-      ...fakeContext(bothFail ? { subgraph: "down" } : {}), subgraphUrl: options?.subgraphUrl,
+      ...fakeContext(down ? { subgraph: "down" } : {}), subgraphUrl: options?.subgraphUrl,
     }) })
     const s = await connect(readConfig({ GRAPH_API_KEY: "test-only-private-marker" }), { fake })
     try {
       const result = await s.call("rewards_history", { address: STAKER })
-      if (bothFail) {
+      if (down) {
         assert.equal(result.structuredContent?.periods, null)
-        assert.match(textOf(result), /gateway and Studio fallback both failed/)
+        assert.match(textOf(result), /the subgraph answered HTTP 502/)
       } else {
         assert.notEqual(result.structuredContent?.periods, null)
         assert.match(textOf(result), /each matches cumulativeClaimed/)
       }
-      assert.doesNotMatch(JSON.stringify(result) + s.logs.join("\n"), /test-only-private-marker/)
+      assert.doesNotMatch(JSON.stringify(result) + s.logs.join("\n"), /test-only-private-marker|Studio/)
     } finally { await s.close() }
   }
+})
+
+test("MCP reward history without GRAPH_API_KEY or SUBGRAPH_URL_MAINNET names both", async () => {
+  const fake = fakeLibrary({ ...library, createContext: (options) => ({ ...fakeContext(), subgraphUrl: options?.subgraphUrl }) })
+  const s = await connect(readConfig({}), { fake })
+  try {
+    const result = await s.call("rewards_history", { address: STAKER })
+    assert.equal(result.structuredContent?.periods, null)
+    assert.match(textOf(result), /set GRAPH_API_KEY .* or SUBGRAPH_URL_MAINNET/)
+  } finally { await s.close() }
 })
 
 test("unavailable indexed history and refused RPC scans return isError without empty structured results", async () => {

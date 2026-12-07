@@ -23,7 +23,7 @@ both. A manual run of the workflow has no tag: leave it unset to rebuild one.
 For a gateway-enabled release, also supply its public browser key as `VITE_GRAPH_API_KEY`.
 Obtain that value from the released JavaScript (the `/api/<KEY>/subgraphs/id/` URL),
 or from the operator. Do not commit or print it. It is already public in that release.
-A no-key build uses Studio and will have a different CID. No account sign-in is needed.
+A no-key build reads no subgraph and will have a different CID. No account sign-in is needed.
 
 ## Rebuild and compare
 

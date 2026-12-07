@@ -63,8 +63,8 @@ The server reads these environment variables when it starts.
 | `MAINNET_RPC_URL` | The endpoint when `SAFENET_MCP_RPC_URL` is not set. Without either, public endpoints are used |
 | `GITHUB_TOKEN` or `GH_TOKEN` | Raises the GitHub API limit for the lookup that dates SEF's participation window. Optional |
 | `IPFS_GATEWAY` | An IPFS gateway, tried before the public gateways for SEF's reward dataset. Only its origin is used. Optional |
-| `GRAPH_API_KEY` | Optional runtime Graph Network key. Full `SUBGRAPH_URL_MAINNET` wins; without either, use new-account Studio. Never printed. |
-| `SUBGRAPH_URL_MAINNET` | The Mainnet subgraph `rewards_history` and network withdrawals read indexed history from, instead of the default Studio deployment. Optional |
+| `GRAPH_API_KEY` | The Graph Network gateway key, for the reward periods from the Mainnet subgraph. Full `SUBGRAPH_URL_MAINNET` wins; without either, the periods are unavailable, and claims and withdrawals come from RPC logs. Never printed. Optional |
+| `SUBGRAPH_URL_MAINNET` | The Mainnet subgraph `rewards_history` and network withdrawals read indexed history from, instead of the Network gateway. Optional |
 | `SAFENET_MCP_SANCTIONS_ENDPOINT` | A URL every write GETs first, refusing on 403 or any failure. Never printed. Optional |
 | `SAFENET_MCP_GEO_CHECK` | `1` refuses every write while this machine's IP is in a country the web interface blocks. Optional |
 | `SAFENET_MCP_ALLOW_WRITES` | `1` allows writes when a signer is also set. Anything else but `0` or nothing stops the server |
@@ -517,7 +517,7 @@ Node.js 22.14 or later.
 
 For gateway subgraph restrictions, the USD 20/month cap, fallback behavior and operator setup, see [GRAPH-GATEWAY.md](https://github.com/CoBuilders-xyz/safenet-staking/blob/main/GRAPH-GATEWAY.md). Supply `GRAPH_API_KEY` through the process environment; no command-line key flag is needed.
 
-Failed Network queries retry Studio once. The process warns on stderr once per chain; if both fail, history reports unavailable without leaking URLs.
+A failed gateway query is reported, not retried elsewhere: history reports the periods unavailable without leaking URLs.
 
 ## Beta publishing
 

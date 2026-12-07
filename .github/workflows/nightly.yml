@@ -161,8 +161,12 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
+      # rewards history reads the Mainnet subgraph on The Graph Network gateway. Only the two
+      # smoke steps get the key.
       - name: Run every CLI command against Mainnet
         id: cli-smoke
+        env:
+          GRAPH_API_KEY: ${{ secrets.GRAPH_API_KEY }}
         run: pnpm --filter @cobuilders/safenet-cli test:smoke
       # The MCP server started over stdio, as a desktop client starts it, and called through the
       # SDK's client. It also runs when the CLI step failed, so one failure does not hide the other,
@@ -170,6 +174,8 @@ jobs:
       - name: Run the MCP server over stdio against Mainnet
         if: ${{ success() || steps.cli-smoke.outcome == 'failure' }}
         timeout-minutes: 10
+        env:
+          GRAPH_API_KEY: ${{ secrets.GRAPH_API_KEY }}
         run: pnpm --filter @cobuilders/safenet-mcp test:smoke
       - name: Build the binary and run it
         run: |

@@ -2,63 +2,61 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   DEFAULT_GRAPH_NODE_PORT,
-  SUBGRAPH_ENDPOINTS,
+  NETWORK_GATEWAY_URLS,
   SUBGRAPH_NAMES,
   SUBGRAPH_STALE_AFTER_SECONDS,
-  isLocalSubgraphUrl,
   localSubgraphUrl,
+  missingSubgraphError,
   subgraphEndpoints,
+  subgraphTargets,
 } from "./subgraphs.js"
 import { GNOSIS_SNAPSHOT } from "./gnosis-snapshot.js"
 
-// These tests do not pin the deployed URLs: moving a default to a new Studio version keeps this
-// suite green. They do fail when a default is the local graph-node, because a production build
-// disallows local endpoints and would then query no subgraph for that chain.
 const CHAINS = ["mainnet", "gnosis"] as const
+const IDS = { mainnet: "K1gHS5P5vZU3LApqchuuQxkmZGDDAUavkQUdGDV7Vxs", gnosis: "9ZnBWftc6QB4tLn2CeYKTCqZkUrwjUNtH4DXvXHahG8q" }
 
-test("each default is a deployed https URL, never the local graph-node", () => {
-  for (const c of CHAINS) {
-    const d = SUBGRAPH_ENDPOINTS[c]
-    assert.match(d, /^https:\/\//)
-    assert.equal(isLocalSubgraphUrl(d), false)
+test("with no key and no override there is no endpoint, in either form", () => {
+  for (const options of [undefined, {}, { graphApiKey: "  " }, { graphApiKey: "", overrides: { mainnet: "", gnosis: undefined } }]) {
+    assert.deepEqual(subgraphEndpoints(options), { mainnet: undefined, gnosis: undefined })
+    assert.deepEqual(subgraphTargets(options), { mainnet: undefined, gnosis: undefined })
   }
 })
 
-test("the port is for a local default only, so it leaves the deployed defaults as they are", () => {
-  const got = subgraphEndpoints({ graphNodePort: "8160" })
-  for (const c of CHAINS) assert.equal(got[c], SUBGRAPH_ENDPOINTS[c])
-  assert.equal(localSubgraphUrl("mainnet", "8160"), `http://127.0.0.1:8160/subgraphs/name/${SUBGRAPH_NAMES.mainnet}`)
-  assert.equal(localSubgraphUrl("gnosis"), `http://127.0.0.1:${DEFAULT_GRAPH_NODE_PORT}/subgraphs/name/${SUBGRAPH_NAMES.gnosis}`)
+test("the error for a missing endpoint names the variables to set", () => {
+  assert.equal(missingSubgraphError("mainnet").message,
+    "No mainnet subgraph is configured: set GRAPH_API_KEY for The Graph Network gateway, or SUBGRAPH_URL_MAINNET for a full query URL.")
+  assert.match(missingSubgraphError("gnosis", "VITE_").message, /set VITE_GRAPH_API_KEY .* or VITE_SUBGRAPH_URL_GNOSIS for a full query URL\.$/)
+  assert.equal(missingSubgraphError("gnosis", "", false).message, "No gnosis subgraph is configured: set GRAPH_API_KEY for The Graph Network gateway.")
 })
 
-test("an override replaces one chain only, and an empty override counts as unset", () => {
-  const studio = "https://api.studio.thegraph.test/query/1/safenet-mainnet/version/latest"
-  const got = subgraphEndpoints({ overrides: { mainnet: studio, gnosis: "" } })
-  assert.equal(got.mainnet, studio)
-  assert.equal(got.gnosis, subgraphEndpoints().gnosis)
+test("a key selects the Network gateway: in the path for subgraphEndpoints, in a header for subgraphTargets", () => {
+  const paths = subgraphEndpoints({ graphApiKey: " test-only-key " })
+  const targets = subgraphTargets({ graphApiKey: " test-only-key " })
+  for (const c of CHAINS) {
+    assert.equal(paths[c], `https://gateway.thegraph.com/api/test-only-key/subgraphs/id/${IDS[c]}`)
+    assert.equal(NETWORK_GATEWAY_URLS[c], `https://gateway.thegraph.com/api/subgraphs/id/${IDS[c]}`)
+    assert.deepEqual(targets[c], { url: NETWORK_GATEWAY_URLS[c], headers: { Authorization: "Bearer test-only-key" } })
+    assert.ok(!targets[c]!.url.includes("test-only-key"))
+  }
+  assert.ok(subgraphEndpoints({ graphApiKey: "test/key?#" }).mainnet?.includes("/test%2Fkey%3F%23/subgraphs/id/"))
 })
 
-test("a build that disallows local endpoints keeps overrides and deployed defaults, so it always has an endpoint", () => {
-  const studio = "https://api.studio.thegraph.test/query/1/safenet-gnosis/version/latest"
-  const got = subgraphEndpoints({ allowLocal: false, overrides: { gnosis: studio } })
-  assert.equal(got.gnosis, studio)
-  assert.equal(got.mainnet, SUBGRAPH_ENDPOINTS.mainnet)
-  for (const c of CHAINS) assert.notEqual(subgraphEndpoints({ allowLocal: false })[c], undefined)
+test("an override replaces one chain only, with no key header, and an empty override counts as unset", () => {
+  const override = "https://graph.test/mainnet"
+  const paths = subgraphEndpoints({ graphApiKey: "test-only-key", overrides: { mainnet: override, gnosis: "" } })
+  assert.equal(paths.mainnet, override)
+  assert.equal(paths.gnosis, subgraphEndpoints({ graphApiKey: "test-only-key" }).gnosis)
+  const targets = subgraphTargets({ graphApiKey: "test-only-key", overrides: { mainnet: override, gnosis: "" } })
+  assert.deepEqual(targets.mainnet, { url: override, headers: {} })
+  assert.equal(targets.gnosis!.url, NETWORK_GATEWAY_URLS.gnosis)
+  assert.deepEqual(subgraphTargets({ overrides: { gnosis: override } }), { mainnet: undefined, gnosis: { url: override, headers: {} } })
 })
 
 test("a local override is used as written, so the local graph-node stays reachable", () => {
   const local = localSubgraphUrl("mainnet", "8160")
+  assert.equal(local, `http://127.0.0.1:8160/subgraphs/name/${SUBGRAPH_NAMES.mainnet}`)
+  assert.equal(localSubgraphUrl("gnosis"), `http://127.0.0.1:${DEFAULT_GRAPH_NODE_PORT}/subgraphs/name/${SUBGRAPH_NAMES.gnosis}`)
   assert.equal(subgraphEndpoints({ overrides: { mainnet: local } }).mainnet, local)
-})
-
-test("local URLs are recognised on any port and host form, deployed ones are not", () => {
-  assert.equal(isLocalSubgraphUrl(localSubgraphUrl("mainnet", 8160)), true)
-  assert.equal(isLocalSubgraphUrl("http://localhost:8000/subgraphs/name/safenet/mainnet"), true)
-  assert.equal(isLocalSubgraphUrl("http://0.0.0.0:8000/subgraphs/name/safenet/mainnet"), true)
-  assert.equal(isLocalSubgraphUrl("http://[::1]:8000"), true)
-  assert.equal(isLocalSubgraphUrl("http://127.0.0.1"), true)
-  assert.equal(isLocalSubgraphUrl("http://127.0.0.10/x"), false)
-  assert.equal(isLocalSubgraphUrl("https://api.studio.thegraph.test/query/1/safenet-mainnet/version/latest"), false)
 })
 
 test("every chain has a subgraph name", () => {
@@ -78,49 +76,4 @@ test("the Gnosis snapshot carries its run date and a consistent window", () => {
     assert.match(p.address, /^0x[0-9a-fA-F]{40}$/)
     assert.ok(p.rate >= 0 && p.rate <= 1)
   }
-})
-
-test("gateway key selects both Network IDs; explicit per-chain URLs still win", () => {
-  const got = subgraphEndpoints({ graphApiKey: " test-only-key " })
-  assert.equal(got.mainnet, "https://gateway.thegraph.com/api/test-only-key/subgraphs/id/K1gHS5P5vZU3LApqchuuQxkmZGDDAUavkQUdGDV7Vxs")
-  assert.equal(got.gnosis, "https://gateway.thegraph.com/api/test-only-key/subgraphs/id/9ZnBWftc6QB4tLn2CeYKTCqZkUrwjUNtH4DXvXHahG8q")
-  const override = "https://graph.test/mainnet"
-  assert.deepEqual(subgraphEndpoints({ graphApiKey: "test-only-key", overrides: { mainnet: override, gnosis: "" } }), { mainnet: override, gnosis: got.gnosis })
-  assert.deepEqual(subgraphEndpoints({ graphApiKey: "  " }), SUBGRAPH_ENDPOINTS)
-})
-
-test("key is encoded as a single path segment, and fallbacks use the current Studio account", () => {
-  assert.ok(subgraphEndpoints({ graphApiKey: "test/key?#" }).mainnet?.includes("/test%2Fkey%3F%23/subgraphs/id/"))
-  for (const chain of CHAINS) assert.equal(SUBGRAPH_ENDPOINTS[chain], `https://api.studio.thegraph.com/query/1763864/safenet-${chain}/e66567d`)
-})
-
-test("Network query success, recovery and double failure do not leak provider credentials", async () => {
-  const { withSubgraphFallback } = await import("./subgraphs.js")
-  for (const chain of CHAINS) {
-    const gateway = subgraphEndpoints({ graphApiKey: "test-only-private-marker" })[chain]!
-    const calls: string[] = []
-    assert.equal(await withSubgraphFallback(gateway, async (url) => { calls.push(url); return "gateway" }), "gateway")
-    assert.deepEqual(calls, [gateway])
-    calls.length = 0
-    assert.equal(await withSubgraphFallback(gateway, async (url) => {
-      calls.push(url)
-      if (url === gateway) throw new Error("402 private-marker")
-      return "studio"
-    }), "studio")
-    assert.deepEqual(calls, [gateway, SUBGRAPH_ENDPOINTS[chain]])
-    await assert.rejects(withSubgraphFallback(gateway, async () => { throw new Error("private-marker") }),
-      (error: Error) => /gateway and Studio fallback both failed/.test(error.message) && !error.message.includes("private-marker"))
-  }
-})
-
-test("custom overrides and cancelled queries never switch providers", async () => {
-  const { withSubgraphFallback } = await import("./subgraphs.js")
-  let calls = 0
-  await assert.rejects(withSubgraphFallback("https://custom.test/query", async () => { calls++; throw new Error("custom failure") }), /custom failure/)
-  assert.equal(calls, 1)
-  const controller = new AbortController()
-  await assert.rejects(withSubgraphFallback(subgraphEndpoints({ graphApiKey: "test" }).mainnet!, async () => {
-    calls++; controller.abort(); throw new Error("cancelled")
-  }, controller.signal))
-  assert.equal(calls, 2)
 })

@@ -43,6 +43,6 @@ block of that hour only when SEF's figure equals the total there exactly.
 It does not query the total `block: { number }` back in time: Studio keeps about 1,000 blocks of
 history, a few hours on Mainnet. It rewinds the current total through the Stake and Withdrawal
 rows after the start of SEF's run instead, which this subgraph keeps for good. Without
-`SUBGRAPH_URL_MAINNET` it reads the default in `packages/core/src/subgraphs.ts`, today the Studio
-deployment. `.github/workflows/parity.yml` runs it daily; the root `CLAUDE.md` gives the stale rule.
+`SUBGRAPH_URL_MAINNET` it reads this subgraph on The Graph Network gateway with `GRAPH_API_KEY`,
+by the ID in `packages/core/src/subgraphs.ts`, and fails when neither is set. `.github/workflows/parity.yml` runs it daily; the root `CLAUDE.md` gives the stale rule.
 

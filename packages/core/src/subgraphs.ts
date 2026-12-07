@@ -1,13 +1,24 @@
 /**
  * Where the subgraphs are queried, and how old their answer may be.
  *
- * Both subgraphs are deployed to Subgraph Studio, and SUBGRAPH_ENDPOINTS names those deployments
- * as the default for each chain. Every consumer resolves through this file: the web app, the
- * parity runs and the live codegen check. The local graph-node that `pnpm graph:up` starts is
- * reached through the override each caller passes in, VITE_SUBGRAPH_URL_* in the web app and its
- * live codegen check, SUBGRAPH_URL_* in the parity runs, set to the URL localSubgraphUrl builds.
+ * Both subgraphs are published on The Graph Network, and every reader queries them through the
+ * Network gateway with an API key. There is no keyless default: Subgraph Studio deleted the
+ * versions this file once named on 2026-12-04, and a default that can die silently is worse
+ * than a clear error. A caller with no key and no full URL override gets no endpoint, and
+ * missingSubgraphError names what to set.
  *
- * Browser safe: reads no environment. The port and the overrides are passed in by the caller.
+ * Two forms of the same endpoint:
+ *
+ *   subgraphEndpoints   the key in the URL path. For the browser, whose key is public in the
+ *                       bundle, and for the CLI, MCP and alerts, which never print a URL.
+ *   subgraphTargets     a URL without the key, and the key in an Authorization header. For
+ *                       servers whose URLs can reach traces, logs or published files: the API
+ *                       Worker, parity and the snapshots.
+ *
+ * The local graph-node that `pnpm graph:up` starts is reached through the override each caller
+ * passes in, set to the URL localSubgraphUrl builds.
+ *
+ * Browser safe: reads no environment. The key and the overrides are passed in by the caller.
  */
 import type { ChainKey } from "./chains.js"
 import type { UtcDay } from "./sef.js"
@@ -38,69 +49,63 @@ export function localSubgraphUrl(chain: ChainKey, port: number | string = DEFAUL
   return `http://127.0.0.1:${port}/subgraphs/name/${SUBGRAPH_NAMES[chain]}`
 }
 
-/**
- * The default endpoint per chain: the Subgraph Studio deployment of each subgraph, under its slug
- * and the version label the deploy printed, the short git SHA it was built from. ONE LINE PER
- * CHAIN. This file is the only place that knows these URLs, and every consumer follows.
- *
- * A Studio deploy retires older version labels of its slug: Studio keeps only the newest
- * versions, and a retired label answers "Not found". So the change that deploys a new version
- * moves that chain's value here, in the same change.
- *
- * Studio's query URL is its development endpoint: rate-limited to about 3,000 queries a day per
- * subgraph, and not the production read path. A query URL is public by nature, so a default must
- * never carry an API key.
- *
- * A deployed default is used everywhere. A local default would be used only where the caller
- * allows it (development), and the tests in subgraphs.test.ts refuse one: a production build
- * disallows local endpoints and would then query no subgraph for that chain. So the values here
- * stay deployed, and the local graph-node is reached through the overrides.
- */
-export const SUBGRAPH_ENDPOINTS: Record<ChainKey, string> = {
-  mainnet: "https://api.studio.thegraph.com/query/1763864/safenet-mainnet/e66567d",
-  gnosis: "https://api.studio.thegraph.com/query/1763864/safenet-gnosis/e66567d",
-}
-
 /** Published Network IDs. API keys are supplied by callers, never stored here. */
 export const NETWORK_SUBGRAPH_IDS: Record<ChainKey, string> = {
   mainnet: "K1gHS5P5vZU3LApqchuuQxkmZGDDAUavkQUdGDV7Vxs",
   gnosis: "9ZnBWftc6QB4tLn2CeYKTCqZkUrwjUNtH4DXvXHahG8q",
 }
 
-/** True for a URL on this machine, whatever its port and path. */
-export function isLocalSubgraphUrl(url: string): boolean {
-  return /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/.test(url)
+/** The gateway query URL of each subgraph, without a key: send the key in an Authorization header. */
+export const NETWORK_GATEWAY_URLS: Record<ChainKey, string> = {
+  mainnet: `https://gateway.thegraph.com/api/subgraphs/id/${NETWORK_SUBGRAPH_IDS.mainnet}`,
+  gnosis: `https://gateway.thegraph.com/api/subgraphs/id/${NETWORK_SUBGRAPH_IDS.gnosis}`,
+}
+
+type Resolve = { graphApiKey?: string | undefined; overrides?: Partial<Record<ChainKey, string | undefined>> }
+
+/**
+ * The query URL per chain: the override when set and not empty, else the Network gateway with
+ * the key in the path when graphApiKey is not blank, else undefined. The key is encoded as one
+ * path segment.
+ */
+export function subgraphEndpoints(options: Resolve = {}): Record<ChainKey, string | undefined> {
+  const pick = (chain: ChainKey): string | undefined => {
+    const o = options.overrides?.[chain]
+    if (o && o.length > 0) return o
+    const key = options.graphApiKey?.trim()
+    return key ? `https://gateway.thegraph.com/api/${encodeURIComponent(key)}/subgraphs/id/${NETWORK_SUBGRAPH_IDS[chain]}` : undefined
+  }
+  return { mainnet: pick("mainnet"), gnosis: pick("gnosis") }
+}
+
+/** A query URL and the headers that go with it. The URL never carries a key. */
+export interface SubgraphTarget {
+  url: string
+  headers: Record<string, string>
 }
 
 /**
- * Resolve the endpoint per chain, in this order:
- *
- *   an override, when set and not empty
- *   the Network gateway, when graphApiKey is non-blank
- *   the default in SUBGRAPH_ENDPOINTS, when it is a deployed URL
- *   the default, when it is the local graph-node and `allowLocal` is true, moved to `graphNodePort`
- *   undefined: no endpoint
- *
- * A production browser build passes `allowLocal: false`, so it never sends visitors' browsers to
- * their own 127.0.0.1. COB-566 permits a public browser gateway key, restricted to our two subgraphs and USD 20/month.
+ * The same rule as subgraphEndpoints, with the key in a header instead of the URL: the override
+ * with no header, else NETWORK_GATEWAY_URLS with `Authorization: Bearer <key>`, else undefined.
  */
-export function subgraphEndpoints(options: {
-  graphNodePort?: number | string
-  graphApiKey?: string | undefined
-  overrides?: Partial<Record<ChainKey, string | undefined>>
-  allowLocal?: boolean
-} = {}): Record<ChainKey, string | undefined> {
-  const { graphNodePort, overrides, allowLocal = true } = options
-  const pick = (chain: ChainKey): string | undefined => {
-    const o = overrides?.[chain]
-    if (o && o.length > 0) return o
+export function subgraphTargets(options: Resolve = {}): Record<ChainKey, SubgraphTarget | undefined> {
+  const pick = (chain: ChainKey): SubgraphTarget | undefined => {
+    const o = options.overrides?.[chain]
+    if (o && o.length > 0) return { url: o, headers: {} }
     const key = options.graphApiKey?.trim()
-    if (key) return `https://gateway.thegraph.com/api/${encodeURIComponent(key)}/subgraphs/id/${NETWORK_SUBGRAPH_IDS[chain]}`
-    const d = SUBGRAPH_ENDPOINTS[chain]
-    if (!isLocalSubgraphUrl(d)) return d
-    return allowLocal ? localSubgraphUrl(chain, graphNodePort) : undefined
+    return key ? { url: NETWORK_GATEWAY_URLS[chain], headers: { Authorization: `Bearer ${key}` } } : undefined
   }
   return { mainnet: pick("mainnet"), gnosis: pick("gnosis") }
+}
+
+/**
+ * The error for a chain with no endpoint. It names the variables to set; `prefix` is "VITE_" for
+ * the web app. `override` is false where the caller reads no URL override, as the API Worker.
+ */
+export function missingSubgraphError(chain: ChainKey, prefix = "", override = true): Error {
+  const variable = `${prefix}SUBGRAPH_URL_${chain.toUpperCase()}`
+  return new Error(`No ${chain} subgraph is configured: set ${prefix}GRAPH_API_KEY for The Graph Network gateway` +
+    (override ? `, or ${variable} for a full query URL.` : "."))
 }
 
 /**
@@ -113,41 +118,3 @@ export function subgraphEndpoints(options: {
  * or a reorg, and still catches a subgraph that has stopped or is resyncing.
  */
 export const SUBGRAPH_STALE_AFTER_SECONDS = 15 * 60
-
-const fallbackWarnings = new Set<ChainKey>()
-
-/** Match only our Network URLs; custom URL overrides retain their own error behavior. */
-function gatewayChain(endpoint: string): ChainKey | undefined {
-  try {
-    const url = new URL(endpoint)
-    if (url.origin !== "https://gateway.thegraph.com") return undefined
-    return (["mainnet", "gnosis"] as const).find((chain) =>
-      new RegExp(`^/api/[^/]+/subgraphs/id/${NETWORK_SUBGRAPH_IDS[chain]}/?$`).test(url.pathname))
-  } catch { return undefined }
-}
-
-/**
- * Retry a failed Network query once against the matching Studio deployment.
- * The callback must reject HTTP/GraphQL/invalid-data failures. Caller cancellation never retries.
- * Warn once per chain and process without URLs or provider errors; a failed fallback is explicit.
- */
-export async function withSubgraphFallback<T>(
-  endpoint: string,
-  query: (url: string) => Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  signal?.throwIfAborted()
-  try { return await query(endpoint) } catch (error) {
-    signal?.throwIfAborted()
-    const chain = gatewayChain(endpoint)
-    if (!chain) throw error
-    if (!fallbackWarnings.has(chain)) {
-      fallbackWarnings.add(chain)
-      console.warn(`The Graph ${chain} gateway failed; trying Studio fallback. Check GRAPH_API_KEY, subgraph assignments and billing.`)
-    }
-    try { return await query(SUBGRAPH_ENDPOINTS[chain]) } catch {
-      signal?.throwIfAborted()
-      throw new Error(`The ${chain} gateway and Studio fallback both failed`)
-    }
-  }
-}

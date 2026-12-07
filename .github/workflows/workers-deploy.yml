@@ -60,8 +60,11 @@ jobs:
           done
           if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
 
-      # The API reads public subgraph and SEF endpoints from core. Its optional GITHUB_TOKEN raises
-      # GitHub's rate limit for SEF's data: a GitHub token with no scope, not this workflow's token.
+      # The API reads both subgraphs on The Graph Network gateway with GRAPH_API_KEY, uploaded as a
+      # secret and sent in a header, and SEF's data from core's public endpoints. Its optional
+      # GITHUB_TOKEN raises GitHub's rate limit for SEF's data: a GitHub token with no scope, not
+      # this workflow's token. Older deploys left SUBGRAPH_URL_MAINNET and SUBGRAPH_URL_GNOSIS
+      # secrets on the Worker; cf keeps them, and the API no longer reads them (DEPLOY.md).
       - name: Check and test the API
         if: inputs.target != 'alerts'
         run: pnpm --filter @cobuilders/safenet-api check && pnpm --filter @cobuilders/safenet-api test
@@ -69,13 +72,18 @@ jobs:
         if: inputs.target != 'alerts'
         working-directory: apps/api
         env:
+          GRAPH_API_KEY: ${{ secrets.GRAPH_API_KEY }}
           SAFENET_API_GITHUB_TOKEN: ${{ secrets.SAFENET_API_GITHUB_TOKEN }}
         run: |
           secrets="$RUNNER_TEMP/api-secrets.json"
           trap 'rm -f "$secrets"' EXIT
           umask 077
           node -e '
-            const out = {}
+            if (!process.env.GRAPH_API_KEY) {
+              console.log("::error::GRAPH_API_KEY is not set. The API reads both subgraphs through The Graph Network gateway with it.")
+              process.exit(1)
+            }
+            const out = { GRAPH_API_KEY: process.env.GRAPH_API_KEY }
             if (process.env.SAFENET_API_GITHUB_TOKEN) out.GITHUB_TOKEN = process.env.SAFENET_API_GITHUB_TOKEN
             else console.log("::warning::SAFENET_API_GITHUB_TOKEN is not set. The API reads SEF data from GitHub unauthenticated: 60 requests per hour.")
             require("node:fs").writeFileSync(process.argv[1], JSON.stringify(out))

@@ -10,7 +10,7 @@ import {
 } from "viem"
 import { mainnet } from "viem/chains"
 import {
-  ANVIL_TEST_MNEMONIC, CONTRACTS, GEO_LOOKUPS, REWARDS_LATEST_PATH, SUBGRAPH_ENDPOINTS, SEF_DATA, ensResolverAbi, ensUniversalResolverAbi, rewardProofPath,
+  ANVIL_TEST_MNEMONIC, CONTRACTS, GEO_LOOKUPS, REWARDS_LATEST_PATH, NETWORK_SUBGRAPH_IDS, SEF_DATA, ensResolverAbi, ensUniversalResolverAbi, rewardProofPath,
   rewardProofUrl, safeTokenEventsAbi,
 } from "@cobuilders/safenet-core"
 import type { Context, Signer } from "./lib/index.js"
@@ -335,11 +335,16 @@ function fakeSubgraph(o: FakeOptions, body: string): Response {
   })
 }
 
+/** The Mainnet subgraph the fakes answer for by default: core names no keyless endpoint. */
+export const TEST_SUBGRAPH_URL = "https://subgraph.test/mainnet"
+/** The Mainnet subgraph on the Network gateway, with any key in the path. */
+const MAINNET_GATEWAY = new RegExp(`^https://gateway\\.thegraph\\.com/api/[^/]+/subgraphs/id/${NETWORK_SUBGRAPH_IDS.mainnet}$`)
+
 function fakeFetch(o: FakeOptions): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     const parsed = new URL(url)
-    if (url === SUBGRAPH_ENDPOINTS.mainnet) return fakeSubgraph(o, String(init?.body ?? ""))
+    if (url === TEST_SUBGRAPH_URL || MAINNET_GATEWAY.test(url)) return fakeSubgraph(o, String(init?.body ?? ""))
     if (url === SANCTIONS_ENDPOINT) {
       if (o.sanctionsEndpoint === "unreachable") throw new TypeError("fetch failed")
       return new Response("", { status: o.sanctionsEndpoint ?? 200 })
@@ -372,7 +377,7 @@ function fakeFetch(o: FakeOptions): typeof fetch {
 }
 
 export function fakeContext(o: FakeOptions = {}, sends: SendLog = { prepared: 0, broadcast: 0 }): Context {
-  return { client: fakeClient(o, sends), fetch: fakeFetch(o), retryDelayMs: 0 }
+  return { client: fakeClient(o, sends), fetch: fakeFetch(o), retryDelayMs: 0, subgraphUrl: TEST_SUBGRAPH_URL }
 }
 
 /** A runtime that records what the program prints, against the fake chain. */
@@ -383,7 +388,7 @@ export function fakeRuntime(
   let err = ""
   const io: Io = { out: (t) => void (out += t), err: (t) => void (err += t) }
   const sends: SendLog = { prepared: 0, broadcast: 0 }
-  const env = o.env ?? {}
+  const env = o.env ?? { SUBGRAPH_URL_MAINNET: TEST_SUBGRAPH_URL }
   return {
     io,
     env,
