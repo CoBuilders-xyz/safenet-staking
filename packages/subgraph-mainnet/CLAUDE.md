@@ -34,8 +34,12 @@ SUBGRAPH_URL=<studio query URL> pnpm --filter @cobuilders/safenet-subgraph-mainn
 ## Parity with SEF
 
 ```
-SUBGRAPH_URL_MAINNET=<studio query URL> pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
+GRAPH_API_KEY=<key> pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
+SUBGRAPH_URL_MAINNET=<query URL> pnpm --filter @cobuilders/safenet-subgraph-mainnet test:parity
 ```
+
+The first reads the published subgraph on The Graph Network, as `parity.yml` does. The second
+checks another deployment, such as a new version before it is published.
 
 `scripts/parity.ts` compares the staked total with `total_staked_amount` in SEF's
 `network-info.json`, to the wei, at the commit that last wrote the file. SEF's job reads the
@@ -46,5 +50,6 @@ It does not query the total `block: { number }` back in time: Studio keeps about
 history, a few hours on Mainnet. It rewinds the current total through the Stake and Withdrawal
 rows after the start of SEF's run instead, which this subgraph keeps for good. Without
 `SUBGRAPH_URL_MAINNET` it reads this subgraph on The Graph Network gateway with `GRAPH_API_KEY`,
-by the ID in `packages/core/src/subgraphs.ts`, and fails when neither is set. `.github/workflows/parity.yml` runs it daily; the root `CLAUDE.md` gives the stale rule.
+by the ID in `packages/core/src/subgraphs.ts`, and fails when neither is set.
+`.github/workflows/parity.yml` runs it daily; the root `CLAUDE.md` gives the stale rule.
 

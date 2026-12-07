@@ -160,7 +160,8 @@ No storage bindings are required: the implementation uses the Cache API.
 
 Deploy with the *Workers deploy* workflow ([DEPLOY.md](../../DEPLOY.md)): it uploads `GRAPH_API_KEY`
 with the version. A deploy by hand must pass `--secrets-file` with `GRAPH_API_KEY` too: `cf`
-requires every declared secret, and a Worker deployed before December 2026 does not hold it.
+requires every declared secret, and the Worker does not hold it until the first deploy of this
+version of the code.
 To inspect the output first, run `cf deploy --dry-run --prebuilt --mode production` from `apps/api`. Then run smoke,
 reference rendering and load against the published origin. Check actual logs and traces.
 Local success does not satisfy the issue's requirement that all six endpoints be live.

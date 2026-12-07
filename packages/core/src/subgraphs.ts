@@ -98,14 +98,10 @@ export function subgraphTargets(options: Resolve = {}): Record<ChainKey, Subgrap
   return { mainnet: pick("mainnet"), gnosis: pick("gnosis") }
 }
 
-/**
- * The error for a chain with no endpoint. It names the variables to set; `prefix` is "VITE_" for
- * the web app. `override` is false where the caller reads no URL override, as the API Worker.
- */
-export function missingSubgraphError(chain: ChainKey, prefix = "", override = true): Error {
-  const variable = `${prefix}SUBGRAPH_URL_${chain.toUpperCase()}`
-  return new Error(`No ${chain} subgraph is configured: set ${prefix}GRAPH_API_KEY for The Graph Network gateway` +
-    (override ? `, or ${variable} for a full query URL.` : "."))
+/** The error for a chain with no endpoint. It names the variables to set; `prefix` is "VITE_" for the web app. */
+export function missingSubgraphError(chain: ChainKey, prefix = ""): Error {
+  return new Error(`No ${chain} subgraph is configured: set ${prefix}GRAPH_API_KEY for The Graph Network gateway, ` +
+    `or ${prefix}SUBGRAPH_URL_${chain.toUpperCase()} for a full query URL.`)
 }
 
 /**

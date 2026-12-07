@@ -26,7 +26,6 @@ test("the error for a missing endpoint names the variables to set", () => {
   assert.equal(missingSubgraphError("mainnet").message,
     "No mainnet subgraph is configured: set GRAPH_API_KEY for The Graph Network gateway, or SUBGRAPH_URL_MAINNET for a full query URL.")
   assert.match(missingSubgraphError("gnosis", "VITE_").message, /set VITE_GRAPH_API_KEY .* or VITE_SUBGRAPH_URL_GNOSIS for a full query URL\.$/)
-  assert.equal(missingSubgraphError("gnosis", "", false).message, "No gnosis subgraph is configured: set GRAPH_API_KEY for The Graph Network gateway.")
 })
 
 test("a key selects the Network gateway: in the path for subgraphEndpoints, in a header for subgraphTargets", () => {
