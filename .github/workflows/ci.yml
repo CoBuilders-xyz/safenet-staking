@@ -133,7 +133,8 @@ jobs:
           pnpm verify:abis
 
   # The status page's Gatus configuration: the pinned image starts on it, with made-up secrets,
-  # and loads both alert providers. Gatus exits on a configuration it refuses. No secret needed.
+  # and loads both alert providers, then starts without Slack and the Friday key, as on staging.
+  # Gatus exits on a configuration it refuses. No secret needed.
   status-config:
     name: status-config
     runs-on: ubuntu-24.04

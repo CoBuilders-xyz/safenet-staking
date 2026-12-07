@@ -10,7 +10,7 @@
 #
 # Severity, in the alert description and the Friday payload:
 #   P1  a way in for users is down: the web app on either origin, the API, the alerts Worker.
-#   P2  one redundant piece is down: an IPFS gateway, a subgraph, an npm package.
+#   P2  a supporting service is down: an IPFS gateway, a subgraph, an npm package.
 # Orbitor alone is "warning": it answers 504 now and then while every other path works.
 
 storage:
@@ -88,7 +88,7 @@ x-alerts-p2: &alerts-p2
     failure-threshold: 3
     success-threshold: 2
     send-on-resolved: true
-    description: "P2: a redundant piece is down; users still have another path"
+    description: "P2: a supporting service is down"
 
 x-alerts-warning: &alerts-warning
   - type: custom

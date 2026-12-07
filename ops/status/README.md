@@ -36,7 +36,8 @@ gateway, the ENS name or a public RPC and `config.yaml` does not follow.
 
 No Studio deployment is checked. Studio deleted the versions `packages/core` names on 2026-12-04,
 and no other version is live, so a check on them would stay red. When a new Studio version is
-published, add a check for it and change the test, which now fails on any Studio URL.
+published, add a check for it and change the test, which now fails when `config.yaml` names
+Studio.
 
 ### How a release is followed
 
@@ -69,7 +70,7 @@ Nothing changes here after a release. No CID is configured:
 | Severity | Where | After | Meaning |
 |---|---|---|---|
 | P1 | Slack and Friday | 3 failures in a row (2 for API health) | users cannot reach the web app, the API or alerts |
-| P2 | Friday | 3 failures in a row (1 for npm) | a redundant piece is down; users have another path |
+| P2 | Friday | 3 failures in a row (1 for npm) | a supporting service is down: an IPFS gateway, a subgraph, an npm package |
 | warning | Friday | 4 failures in a row | Orbitor's gateway, which answers 504 now and then |
 
 Each alert also goes out when the check recovers, after 2 successes in a row. Gatus waits for the
