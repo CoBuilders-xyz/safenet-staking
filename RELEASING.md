@@ -147,8 +147,11 @@ These still run by hand, from `main`, until each has its own release workflow:
   [DEPLOY.md](DEPLOY.md) lists the inputs. Afterwards, check the API with
   `API_URL=<origin> pnpm --filter @cobuilders/safenet-api smoke`.
 - **Subgraphs:** Actions → *Deploy subgraphs to Studio*. The package's `CLAUDE.md` has the slug and
-  the steps. A Studio deploy is not what readers query: every reader uses the subgraph published
-  on The Graph Network, through the gateway (GRAPH-GATEWAY.md).
+  the steps. A Studio deploy is not what readers query. By default every reader uses the subgraph
+  published on The Graph Network, through the gateway; a reader with a `SUBGRAPH_URL_*` override
+  uses that URL instead (GRAPH-GATEWAY.md). Publishing a new version to the Network is a separate
+  step in Subgraph Studio, which this workflow does not take: until then, gateway readers keep the
+  version published before.
 
 ## Checks
 

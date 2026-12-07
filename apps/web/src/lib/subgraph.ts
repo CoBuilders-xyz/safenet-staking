@@ -126,6 +126,8 @@ export async function fetchSubgraph<T extends { _meta: SubgraphMeta | null }, V 
   variables: V | undefined,
   signal?: AbortSignal,
 ): Promise<SubgraphAnswer<T>> {
+  // A cancelled caller sends no request, also between the pages of one read.
+  signal?.throwIfAborted()
   // graphql-request types `variables` as optional or required depending on V, which a generic V
   // cannot satisfy. The documents' own types already bind variables to the query.
   const options = {

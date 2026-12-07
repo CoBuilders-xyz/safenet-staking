@@ -135,4 +135,10 @@ describe("Network gateway", () => {
     await expect(fetchSubgraph(gateway, NetworkTotalsDocument, undefined)).rejects.toThrow("402 billing")
     expect(mockRequest.mock.calls.map(([o]) => (o as { url: string }).url)).toEqual([gateway])
   })
+  it("sends nothing for a caller that is already cancelled", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(fetchSubgraph(gateway, NetworkTotalsDocument, undefined, controller.signal)).rejects.toThrow()
+    expect(mockRequest).not.toHaveBeenCalled()
+  })
 })
