@@ -89,8 +89,8 @@ COB-566 explicitly permits `VITE_GRAPH_API_KEY` as a public, subgraph-restricted
 | `VITE_VALIDATOR_INFO_URL` | Validator metadata JSON | SEF's published file, `SEF_DATA.validatorInfo` in `packages/core` |
 | `VITE_REWARDS_BASE_URL` | Base for `latest.json` and the proof files. Replaces every other source | SEF's IPFS dataset, then the repository; see [Where reward data comes from](#where-reward-data-comes-from) |
 | `VITE_IPFS_GATEWAY` | A gateway tried before the public ones for SEF's dataset. Only its origin is used | Only the gateways in `packages/core` |
-| `VITE_GRAPH_API_KEY` | Public browser gateway key (COB-566); inject at build time, restrict subgraphs and spending | Unset: Studio fallback |
-| `VITE_SUBGRAPH_URL_MAINNET`, `VITE_SUBGRAPH_URL_GNOSIS` | Explicit subgraph query URLs; override the gateway per chain. Public in the bundle | Network gateway when `VITE_GRAPH_API_KEY` is set; otherwise Studio account 1763864 (rate-limited development endpoints) |
+| `VITE_GRAPH_API_KEY` | Public browser gateway key (COB-566); inject at build time, restrict subgraphs and spending | Unset: no subgraph, unless a URL below is set. The console names the variable |
+| `VITE_SUBGRAPH_URL_MAINNET`, `VITE_SUBGRAPH_URL_GNOSIS` | Explicit subgraph query URLs; override the gateway per chain. Public in the bundle | Network gateway when `VITE_GRAPH_API_KEY` is set; otherwise none |
 | `VITE_SANCTIONS_API_URL` | Fetched on load; an HTTP 403 blocks the app, and so does a failed request | No IP sanctions check |
 | `VITE_GEOBLOCK_CACHE_DAYS` | Days the country lookup is cached in `localStorage` | 7 |
 | `VITE_PLAUSIBLE_DOMAIN`, `VITE_PLAUSIBLE_ENDPOINT` | Enables Plausible page views, to that domain and optionally that endpoint | No analytics |
@@ -100,10 +100,8 @@ COB-566 explicitly permits `VITE_GRAPH_API_KEY` as a public, subgraph-restricted
 | `VITE_RELEASE_VERSION` | The release tag in the footer, before the short commit SHA that every build shows. Only the release build sets it | Empty: the footer shows the commit alone, or `dev` in a dev server |
 | `VITE_TERMS_URL`, `VITE_PRIVACY_URL`, `VITE_IMPRINT_URL` | An external document that replaces the in-app page in the footer link and the terms link on My stake | The in-app pages `/#/terms`, `/#/privacy` and `/#/imprint`; see `src/content/README.md` |
 
-`GRAPH_NODE_PORT` from `.env.ports` reaches the app as `VITE_GRAPH_NODE_PORT` through
-`vite.config.ts`. `packages/core` uses it only for a chain whose default endpoint is a local
-graph-node; both defaults are Studio deployments today, so to read the local node from
-`pnpm graph:up`, set the two `VITE_SUBGRAPH_URL_` variables to its URLs.
+To read the local graph-node from `pnpm graph:up`, set the two `VITE_SUBGRAPH_URL_` variables to
+its URLs, on `GRAPH_NODE_PORT` from `.env.ports`.
 
 The release build ignores the other shell settings and .env files. It reads [`build.env`](build.env) plus the explicit `VITE_GRAPH_API_KEY` environment input; see
 [Deployment](#deployment).
@@ -127,7 +125,7 @@ The release build ignores the other shell settings and .env files. It reads [`bu
 | `fork:up`, `fork:reset`, `fork:down` | The manual QA fork for Claim & Stake; see [`docs/manual-qa-fork.md`](../../docs/manual-qa-fork.md) |
 | `codegen` | Regenerates the typed GraphQL in `src/graphql/<chain>/generated.ts` from each subgraph package's `schema.graphql` |
 | `codegen:check` | Fails when the committed GraphQL types differ from a fresh `codegen` |
-| `codegen:live-check` | Validates the GraphQL documents against a running graph-node, the Studio deployments by default |
+| `codegen:live-check` | Validates the GraphQL documents against a running graph-node: the Network gateway with `VITE_GRAPH_API_KEY`, or the `VITE_SUBGRAPH_URL_` overrides |
 | `i18n:extract` | Writes the English catalogue, `src/i18n/locales/en.json`, from the keys and English in `src/`; see [`docs/translations.md`](../../docs/translations.md) |
 | `i18n:check` | Writes nothing; fails when a catalogue misses a key, keeps an unused one, or changes a placeholder |
 | `generate:proofs` | Builds a reward Merkle tree and its files; see [Reward proofs](#reward-proofs) |

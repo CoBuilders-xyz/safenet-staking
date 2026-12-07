@@ -1,5 +1,5 @@
 import { createPublicClient, decodeEventLog, encodePacked, formatUnits, getAddress, http, keccak256, type Address, type Hex } from "viem"
-import { CHAINS, CONTRACTS, PUBLIC_RPC_URLS, SUBGRAPH_STALE_AFTER_SECONDS, subgraphEndpoints,
+import { CHAINS, CONTRACTS, PUBLIC_RPC_URLS, SUBGRAPH_STALE_AFTER_SECONDS, missingSubgraphError, subgraphEndpoints,
   indexedEvent, stakingAbi, merkleDropAbi, rewardProofPath, resolveRewardsSource, readRewardsFile } from "@cobuilders/safenet-core"
 import { mainnetClient } from "./auth.js"
 import type { Chronology, RoundEvent } from "./chronology.js"
@@ -18,10 +18,13 @@ function isLogRangeLimit(error: unknown): boolean {
 }
 /**
  * The Mainnet subgraph: SUBGRAPH_URL_MAINNET when set, else core's Network gateway URL for
- * GRAPH_API_KEY, else core's Studio default. The URL carries the key, so it is never logged.
+ * GRAPH_API_KEY. Throws, naming both, when neither is set. The URL carries the key, so it is
+ * never logged, and the Worker samples no traces.
  */
 export function mainnetSubgraphUrl(env: Pick<Env, "SUBGRAPH_URL_MAINNET" | "GRAPH_API_KEY">): string {
-  return subgraphEndpoints({ graphApiKey: env.GRAPH_API_KEY, overrides: { mainnet: env.SUBGRAPH_URL_MAINNET }, allowLocal: false }).mainnet!
+  const url = subgraphEndpoints({ graphApiKey: env.GRAPH_API_KEY, overrides: { mainnet: env.SUBGRAPH_URL_MAINNET } }).mainnet
+  if (!url) throw missingSubgraphError("mainnet")
+  return url
 }
 export async function advanceChronology(env: Env, previous: Chronology, db: Database, holder: string) {
   if (previous.archiveVersion !== 1) throw new Error("Chronology archive migration required")

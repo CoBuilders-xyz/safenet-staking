@@ -9,7 +9,7 @@
  * head, by its hash; no Gnosis RPC is read. A subgraph with indexing errors, or one whose head
  * is older than core's staleness threshold, stops the day.
  */
-import { SEF_DATA, SUBGRAPH_STALE_AFTER_SECONDS, SUBGRAPH_ENDPOINTS } from "@cobuilders/safenet-core"
+import { NETWORK_GATEWAY_URLS, SEF_DATA, SUBGRAPH_STALE_AFTER_SECONDS } from "@cobuilders/safenet-core"
 import { SnapshotError } from "./errors.js"
 import type { ChainPoint, Points } from "./dataset.js"
 import type { SefPin } from "./pinned.js"
@@ -72,8 +72,8 @@ export async function choosePoints(io: PointsIo): Promise<Points> {
   const sef: SefPin[] = SEF_FILES.map((f, i) => ({ path: f.path, commit: commits[i]!.sha, publishedAt: commits[i]!.publishedAt }))
   return {
     day: utcDay(rpcB.timestamp),
-    mainnet: point(atB, SUBGRAPH_ENDPOINTS.mainnet),
-    gnosis: point(atG, SUBGRAPH_ENDPOINTS.gnosis),
+    mainnet: point(atB, NETWORK_GATEWAY_URLS.mainnet),
+    gnosis: point(atG, NETWORK_GATEWAY_URLS.gnosis),
     sef,
   }
 }

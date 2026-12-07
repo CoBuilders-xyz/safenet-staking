@@ -37,14 +37,16 @@
  *                   programme it indexes, or SEF
  *                   publishes a null rate                                          exit 0
  *
- *   pnpm --filter @cobuilders/safenet-subgraph-gnosis test:parity
+ *   GRAPH_API_KEY=<key> pnpm --filter @cobuilders/safenet-subgraph-gnosis test:parity
  *   SUBGRAPH_URL_GNOSIS=<query URL> pnpm --filter @cobuilders/safenet-subgraph-gnosis test:parity
  *
- * Without SUBGRAPH_URL_GNOSIS the run reads the default in packages/core, the Studio deployment
- * of this subgraph: subgraphEndpoint in packages/core resolves it, the same way for both chains.
+ * Without SUBGRAPH_URL_GNOSIS the run reads this subgraph on The Graph Network gateway, with
+ * GRAPH_API_KEY in a header, and fails when neither is set: subgraphEndpoint in packages/core
+ * resolves it, the same way for both chains.
  */
 import {
   GNOSIS_INDEXED_PROGRAMME, SEF_DATA, SHARE_LOOKBACK_BLOCKS, participationWindow, type SefNetworkInfo, type SefValidator,
+  type SubgraphTarget,
 } from "@cobuilders/safenet-core"
 import {
   EXIT_CODE, NEEDS_HOURLY_BUCKETS, NEEDS_PROGRAMMES, appendSummary, chainReader, compareParticipation, formatAge, freshness,
@@ -68,7 +70,7 @@ const PAGE = 1000
  * deployment has no hourly buckets, or files no programme on them.
  */
 async function windowCounts(
-  endpoint: string, indexed: bigint, window: { start: Date; end: Date },
+  endpoint: SubgraphTarget, indexed: bigint, window: { start: Date; end: Date },
 ): Promise<{ attended: Map<string, bigint>; ceremonies: bigint } | string> {
   // A mixed filter error cannot identify which field the schema rejected. Probe only
   // programme first, at the same snapshot, before deciding this deployment is unsupported.

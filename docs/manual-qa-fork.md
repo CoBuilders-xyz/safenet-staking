@@ -78,9 +78,12 @@ terminal and colour variables, `CI`, `NODE_OPTIONS`, `NODE_ENV`, `NODE_EXTRA_CA_
 `VITE_` values, which Vite reads itself as it always does. The six above win over both.
 
 The Network Overview reads the same generated `latest.json` and validator list. Its other
-figures come from the subgraphs, and the tool sets no subgraph URL: the interface uses the
-defaults in `packages/core`, the Studio deployments, which index the real chains. So where the
-Overview shows a subgraph figure, it is today's Mainnet or Gnosis, not the fork's.
+figures come from the subgraphs, and the tool sets no subgraph URL. The interface reads a
+`VITE_SUBGRAPH_URL_MAINNET` or `VITE_SUBGRAPH_URL_GNOSIS` from the shell or `.env.local` first, key or
+no key. Without one, it reads the Network gateway when `VITE_GRAPH_API_KEY` is set, and shows those
+figures as unavailable when it is not. So where the Overview shows a subgraph figure, it comes from
+that override or from today's Mainnet or Gnosis. It reflects the fork only when an override points
+at a graph-node that indexes the fork.
 
 ## MetaMask
 

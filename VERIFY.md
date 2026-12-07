@@ -23,7 +23,7 @@ both. A manual run of the workflow has no tag: leave it unset to rebuild one.
 For a gateway-enabled release, also supply its public browser key as `VITE_GRAPH_API_KEY`.
 Obtain that value from the released JavaScript (the `/api/<KEY>/subgraphs/id/` URL),
 or from the operator. Do not commit or print it. It is already public in that release.
-A no-key build uses Studio and will have a different CID. No account sign-in is needed.
+A no-key build reads no subgraph and will have a different CID. No account sign-in is needed.
 
 ## Rebuild and compare
 
@@ -84,13 +84,10 @@ public values; a value there ships to every visitor.
 4. `git ls-files --eol apps/web | grep crlf` must print nothing. `.gitattributes` checks text
    out with LF, but a working tree written before it existed can still hold CRLF in
    `index.html` or under `public/`, and that gives another CID. Re-clone to fix it.
-5. The release build sets `GRAPH_NODE_PORT` to an empty string. `vite.config.ts` inlines that
-   port into the bundle, from your shell or from the `.env.ports` that `pnpm bootstrap` writes
-   per worktree. If you changed the script, check that neither reaches Vite.
-6. Confirm the public gateway key matches the released build. A missing or rotated key changes the CID.
-7. `VITE_RELEASE_VERSION` must be the release tag, exactly. The footer of the served interface
+5. Confirm the public gateway key matches the released build. A missing or rotated key changes the CID.
+6. `VITE_RELEASE_VERSION` must be the release tag, exactly. The footer of the served interface
    shows it, before the short commit.
-8. Compare the files: `ls -lR apps/web/dist` on both sides, then `diff` the first file that
+7. Compare the files: `ls -lR apps/web/dist` on both sides, then `diff` the first file that
    differs. A difference there is a reproducibility bug. Please open an issue with it.
 
 ## Verify a daily snapshot

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { SUBGRAPH_ENDPOINTS, isLocalSubgraphUrl, localSubgraphUrl } from "../subgraphs.js"
-import { reach, subgraphEndpoint, unreachable } from "./sources.js"
+import { NETWORK_GATEWAY_URLS, localSubgraphUrl } from "../subgraphs.js"
+import { querySubgraph, reach, subgraphEndpoint, unreachable } from "./sources.js"
 
 // Node's fetch on a refused connection: a bare "fetch failed", with the reason in `cause`.
 const refused = new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 127.0.0.1:8000") })
@@ -9,7 +9,7 @@ const refused = new TypeError("fetch failed", { cause: new Error("connect ECONNR
 test("an unreachable subgraph names the chain, the reason and the variable", () => {
   const e = unreachable("subgraph", "gnosis", refused)
   assert.match(e.message, /^could not reach the gnosis subgraph \(connect ECONNREFUSED 127\.0\.0\.1:8000\)/)
-  assert.match(e.message, /check SUBGRAPH_URL_GNOSIS; when it is unset, the default in packages\/core is used/)
+  assert.match(e.message, /check GRAPH_API_KEY, and SUBGRAPH_URL_GNOSIS when it is set$/)
 })
 
 test("each endpoint family names its own variable", () => {
@@ -49,32 +49,38 @@ function withEnv<T>(values: Record<string, string | undefined>, run: () => T): T
   }
 }
 
-test("the parity run reads SUBGRAPH_URL_<CHAIN> when it is set, for that chain only", () => {
-  const studio = "https://api.studio.thegraph.test/query/1/safenet-gnosis/version/latest"
-  withEnv({ SUBGRAPH_URL_MAINNET: undefined, SUBGRAPH_URL_GNOSIS: studio }, () => {
-    assert.equal(subgraphEndpoint("gnosis"), studio)
-    assert.equal(subgraphEndpoint("mainnet"), SUBGRAPH_ENDPOINTS.mainnet)
+test("the parity run reads SUBGRAPH_URL_<CHAIN> when it is set, for that chain only, with no key header", () => {
+  const override = "https://graph.test/gnosis"
+  withEnv({ GRAPH_API_KEY: "test-only-key", SUBGRAPH_URL_MAINNET: undefined, SUBGRAPH_URL_GNOSIS: override }, () => {
+    assert.deepEqual(subgraphEndpoint("gnosis"), { url: override, headers: {} })
+    assert.deepEqual(subgraphEndpoint("mainnet"), { url: NETWORK_GATEWAY_URLS.mainnet, headers: { Authorization: "Bearer test-only-key" } })
   })
 })
 
-test("with the variable unset or empty, the run reads the deployed default in core, never the local graph-node", () => {
-  withEnv({ SUBGRAPH_URL_MAINNET: "", SUBGRAPH_URL_GNOSIS: undefined, GRAPH_NODE_PORT: "8160" }, () => {
+test("with no key and no override, the run fails and names both variables", () => {
+  withEnv({ GRAPH_API_KEY: "", SUBGRAPH_URL_MAINNET: "", SUBGRAPH_URL_GNOSIS: undefined }, () => {
     for (const chain of ["mainnet", "gnosis"] as const) {
-      const got = subgraphEndpoint(chain)
-      assert.equal(got, SUBGRAPH_ENDPOINTS[chain])
-      assert.equal(isLocalSubgraphUrl(got), false)
+      assert.throws(() => subgraphEndpoint(chain),
+        new RegExp(`^Error: No ${chain} subgraph is configured: set GRAPH_API_KEY .* or SUBGRAPH_URL_${chain.toUpperCase()} for a full query URL\\.$`))
     }
   })
 })
 
 test("a local URL in the variable points the run at that graph-node as written", () => {
   const local = localSubgraphUrl("mainnet", 8160)
-  withEnv({ SUBGRAPH_URL_MAINNET: local }, () => assert.equal(subgraphEndpoint("mainnet"), local))
+  withEnv({ GRAPH_API_KEY: undefined, SUBGRAPH_URL_MAINNET: local }, () => assert.deepEqual(subgraphEndpoint("mainnet"), { url: local, headers: {} }))
 })
 
-test("parity uses GRAPH_API_KEY unless a chain has a full URL override", () => {
-  withEnv({ GRAPH_API_KEY: "test-only-key", SUBGRAPH_URL_MAINNET: "https://override.test/query", SUBGRAPH_URL_GNOSIS: undefined }, () => {
-    assert.equal(subgraphEndpoint("mainnet"), "https://override.test/query")
-    assert.equal(subgraphEndpoint("gnosis"), "https://gateway.thegraph.com/api/test-only-key/subgraphs/id/9ZnBWftc6QB4tLn2CeYKTCqZkUrwjUNtH4DXvXHahG8q")
-  })
+test("a query sends the key in the Authorization header, and the URL carries none", async () => {
+  const seen: { url: string; auth: string | null }[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen.push({ url, auth: new Headers(init?.headers).get("authorization") })
+    return Response.json({ data: { ok: true } })
+  }) as typeof fetch
+  try {
+    const target = withEnv({ GRAPH_API_KEY: "test-only-key", SUBGRAPH_URL_GNOSIS: undefined }, () => subgraphEndpoint("gnosis"))
+    assert.deepEqual(await querySubgraph("gnosis", target, "{ ok }"), { ok: true })
+  } finally { globalThis.fetch = real }
+  assert.deepEqual(seen, [{ url: NETWORK_GATEWAY_URLS.gnosis, auth: "Bearer test-only-key" }])
 })

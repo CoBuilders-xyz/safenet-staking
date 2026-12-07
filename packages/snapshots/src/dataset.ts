@@ -54,7 +54,7 @@ export interface ChainPoint {
   readonly timestamp: bigint
   /** The subgraph deployment, an IPFS hash, read at this block. */
   readonly deployment: string
-  /** The subgraph's query URL. Public: packages/core never holds a key in it. */
+  /** The subgraph's query URL on the Network gateway, without the key, which went in a header. */
   readonly endpoint: string
 }
 

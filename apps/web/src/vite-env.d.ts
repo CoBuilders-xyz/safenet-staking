@@ -13,8 +13,6 @@ interface ImportMetaEnv {
   readonly VITE_SUBGRAPH_URL_MAINNET?: string
   /** Explicit Gnosis URL override. Public in the bundle. */
   readonly VITE_SUBGRAPH_URL_GNOSIS?: string
-  /** Set by vite.config.ts from .env.ports. Empty when there is none. */
-  readonly VITE_GRAPH_NODE_PORT?: string
   /** The release tag, such as web-v20261119.0. Set only by the release build. */
   readonly VITE_RELEASE_VERSION?: string
   /** Set by vite.config.ts in a build: the full SHA of HEAD. Empty in a dev server. */

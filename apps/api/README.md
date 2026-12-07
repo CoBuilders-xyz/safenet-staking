@@ -103,7 +103,7 @@ The Cache API is local to each Cloudflare location; this is not a global quota l
 Set the optional `GITHUB_TOKEN` Worker secret for authenticated GitHub metadata requests: the
 file's commits and the update job's runs, two requests per metadata refresh.
 Without it, GitHub permits only 60 unauthenticated requests per hour per source IP.
-Authenticated quotas and Studio quotas remain deployment capacity dependencies.
+Authenticated GitHub quotas and The Graph gateway's billing remain deployment capacity dependencies.
 Before public deployment, configure edge rate limits for health and data routes. Successful-data
 caching does not limit uncached failed requests or concurrent cache misses during an outage.
 No stale-on-error fallback fabricates healthy data.
@@ -142,7 +142,7 @@ request does not establish cold p95. Targets remain warm p95 <800 ms and cold p9
 
 No infrastructure is created by tests or builds. The parent owns publication and release approval.
 Before publication, select the account and public Worker hostname, establish production subgraph
-capacity, and verify Worker upload permissions. Current defaults are rate-limited Studio endpoints.
+capacity, and verify Worker upload permissions. The subgraphs are read on The Graph Network gateway with the `GRAPH_API_KEY` secret, sent in a header.
 Set public endpoint configuration in `cloudflare.config.ts`; keep authenticated endpoints or keys
 in Worker secrets if the selected provider requires them. Never put a credential in a text binding
 or frontend `VITE_` value. `GITHUB_TOKEN` is optional, so `cloudflare.config.ts` does not
@@ -152,9 +152,16 @@ The deploy workflow uploads it from the `SAFENET_API_GITHUB_TOKEN` secret when t
 and warns otherwise. Use a token
 with only the read access needed for the public SEF repository. For local development,
 set it in ignored `apps/api/.dev.vars`; never commit the value. Local fixtures need no token.
+`GRAPH_API_KEY` is required: `cloudflare.config.ts` declares it, and the deploy uploads it from
+the organization secret. The Worker sends it in an `Authorization` header to The Graph Network
+gateway, so no URL it fetches carries the key. Without it, every subgraph route answers 503 and
+names it. For local development, put a key in `apps/api/.dev.vars`.
 No storage bindings are required: the implementation uses the Cache API.
 
-After approval, build and inspect `cf deploy --dry-run --prebuilt --mode production` from `apps/api`.
-Publish that exact reviewed output with `cf deploy --prebuilt --mode production`. Then run smoke,
+Deploy with the *Workers deploy* workflow ([DEPLOY.md](../../DEPLOY.md)): it uploads `GRAPH_API_KEY`
+with the version. A deploy by hand must pass `--secrets-file` with `GRAPH_API_KEY` too: `cf`
+requires every declared secret, and the Worker does not hold it until the first deploy of this
+version of the code.
+To inspect the output first, run `cf deploy --dry-run --prebuilt --mode production` from `apps/api`. Then run smoke,
 reference rendering and load against the published origin. Check actual logs and traces.
 Local success does not satisfy the issue's requirement that all six endpoints be live.

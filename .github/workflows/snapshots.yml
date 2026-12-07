@@ -108,6 +108,9 @@ jobs:
         id: build
         env:
           MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+          # Both subgraphs through The Graph Network gateway. The key goes in a header; the
+          # snapshot records the gateway URL without it.
+          GRAPH_API_KEY: ${{ secrets.GRAPH_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         run: pnpm --filter @cobuilders/safenet-snapshots snapshot:build --out "$RUNNER_TEMP/snapshot"
       # Pins the day and the new index, and checks that both public gateways in packages/core

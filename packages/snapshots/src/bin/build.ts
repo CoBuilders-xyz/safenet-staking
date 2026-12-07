@@ -11,6 +11,8 @@
  *   MAINNET_RPC_URL  an archive endpoint. The delegator counts and the withdrawal totals scan
  *                    logs from the staking contract's deploy block, which the public endpoints
  *                    in packages/core refuse.
+ *   GRAPH_API_KEY    The Graph Network gateway key. Both subgraphs are read through the gateway,
+ *                    with the key in a header, so the URL the snapshot records carries none.
  * Optional:
  *   GITHUB_TOKEN     raises the GitHub API limit for the three commit lookups. `gh auth token`
  *                    is used when it is unset.
@@ -23,7 +25,7 @@ import { parseArgs } from "node:util"
 import {
   createContext, fetchValidatorsWithWindow, getStatus, networkWithdrawals, readQueue, showValidator,
 } from "@cobuilders/safenet-cli/lib"
-import { SUBGRAPH_ENDPOINTS } from "@cobuilders/safenet-core"
+import { subgraphTargets } from "@cobuilders/safenet-core"
 import { githubToken, lastSefCommit, querySubgraph } from "@cobuilders/safenet-core/parity"
 import { collect } from "../dataset.js"
 import { pinContext, pinFetch } from "../pinned.js"
@@ -42,10 +44,15 @@ run(SCRIPT, async () => {
     fail(SCRIPT, "MAINNET_RPC_URL is empty. The snapshot scans logs from the staking contract's deploy block, " +
       "which needs an archive endpoint. Nothing was written")
   }
+  const targets = subgraphTargets({ graphApiKey: process.env.GRAPH_API_KEY })
+  if (!targets.mainnet || !targets.gnosis) {
+    fail(SCRIPT, "GRAPH_API_KEY is empty. Both subgraphs are read through The Graph Network gateway with it. Nothing was written")
+  }
+  const { mainnet: mainnetTarget, gnosis: gnosisTarget } = targets
   const gh = githubToken()
   const ctx = createContext({ rpcUrl, githubToken: gh.token })
-  const mainnet = (q: string) => querySubgraph("mainnet", SUBGRAPH_ENDPOINTS.mainnet, q)
-  const gnosis = (q: string) => querySubgraph("gnosis", SUBGRAPH_ENDPOINTS.gnosis, q)
+  const mainnet = (q: string) => querySubgraph("mainnet", mainnetTarget, q)
+  const gnosis = (q: string) => querySubgraph("gnosis", gnosisTarget, q)
 
   const points = await choosePoints({
     mainnet,

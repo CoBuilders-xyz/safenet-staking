@@ -1,5 +1,4 @@
 import { bindings, defineConfig } from "cf/config"
-import { SUBGRAPH_ENDPOINTS } from "../../packages/core/src/subgraphs.ts"
 
 export default defineConfig({
   worker: {
@@ -9,8 +8,9 @@ export default defineConfig({
     // Served at safenet-api.<account subdomain>.workers.dev. No custom domain for now.
     workersDev: true,
     env: {
-      SUBGRAPH_URL_MAINNET: bindings.text(SUBGRAPH_ENDPOINTS.mainnet),
-      SUBGRAPH_URL_GNOSIS: bindings.text(SUBGRAPH_ENDPOINTS.gnosis),
+      // The Graph Network gateway key. The Worker sends it in a header and builds the gateway URL
+      // from the subgraph IDs in packages/core. cf requires it at every deploy.
+      GRAPH_API_KEY: bindings.secret(),
     },
     observability: {
       enabled: true,

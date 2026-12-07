@@ -1,13 +1,19 @@
-import { GNOSIS_AEGIS_FIRST_COMPLETE_DAY, GNOSIS_INDEXED_PROGRAMME, utcDayMs } from "@cobuilders/safenet-core"
+import { GNOSIS_AEGIS_FIRST_COMPLETE_DAY, GNOSIS_INDEXED_PROGRAMME, subgraphTargets, utcDayMs, type ChainKey } from "@cobuilders/safenet-core"
 import type { Address } from "viem"
 import { ApiError, META, array, boolean, graph, integer, malformed, object, string, uint, type Fetcher, type Result } from "./upstream.js"
 
-export type Endpoints = Pick<Env, "SUBGRAPH_URL_MAINNET" | "SUBGRAPH_URL_GNOSIS">
+export type Endpoints = Pick<Env, "GRAPH_API_KEY">
+/**
+ * Each subgraph on The Graph Network gateway, with GRAPH_API_KEY in an Authorization header: the
+ * URL, which Cloudflare's traces can keep, carries no key. There is no URL override, so the
+ * SUBGRAPH_URL_* secrets an older deploy left on the Worker are never read.
+ */
+const gateway = (env: Endpoints, chain: ChainKey) => subgraphTargets({ graphApiKey: env.GRAPH_API_KEY })[chain]
 export const DETAIL = `query Validator($id: ID!) { ${META} validator(id: $id) {
   address isRegistered totalStaked stakersCurrent stakersEver registeredAtTimestamp firstSeenAtTimestamp
 } }`
 export async function detail(fetcher: Fetcher, env: Endpoints, target: Address, now: number) {
-  const result = await graph(fetcher, env.SUBGRAPH_URL_MAINNET, DETAIL, { id: target.toLowerCase() }, now, "mainnet")
+  const result = await graph(fetcher, gateway(env, "mainnet"), DETAIL, { id: target.toLowerCase() }, now, "mainnet")
   if (!result.data.validator) throw new ApiError("not_indexed", 503, "The validator has not been indexed on Mainnet.")
   const row = object(result.data.validator)
   if (string(row.address).toLowerCase() !== target.toLowerCase()) throw malformed()
@@ -28,8 +34,8 @@ export const STATS_GNOSIS = `query SystemGnosis($programme: String!) { ${META}
 }`
 export async function stats(fetcher: Fetcher, env: Endpoints, now: number) {
   const [mainnet, gnosis] = await Promise.all([
-    graph(fetcher, env.SUBGRAPH_URL_MAINNET, STATS_MAINNET, {}, now, "mainnet"),
-    graph(fetcher, env.SUBGRAPH_URL_GNOSIS, STATS_GNOSIS, { programme: GNOSIS_INDEXED_PROGRAMME }, now, "gnosis"),
+    graph(fetcher, gateway(env, "mainnet"), STATS_MAINNET, {}, now, "mainnet"),
+    graph(fetcher, gateway(env, "gnosis"), STATS_GNOSIS, { programme: GNOSIS_INDEXED_PROGRAMME }, now, "gnosis"),
   ])
   if (!mainnet.data.network || !array(gnosis.data.consensuses).length) throw new ApiError("not_indexed", 503, "Network totals have not been indexed.")
   const n = object(mainnet.data.network), g = object(array(gnosis.data.consensuses)[0])
@@ -61,7 +67,7 @@ export const HISTORY = `query History($hash: Bytes!, $programme: String!, $signe
 }`
 export type Window = "7d" | "30d" | "all"
 export async function history(fetcher: Fetcher, env: Endpoints, target: Address, window: Window, now: number): Promise<Result<Record<string, unknown>>> {
-  const initial = await graph(fetcher, env.SUBGRAPH_URL_GNOSIS, SIGNERS, { id: target.toLowerCase(), programme: GNOSIS_INDEXED_PROGRAMME }, now, "gnosis")
+  const initial = await graph(fetcher, gateway(env, "gnosis"), SIGNERS, { id: target.toLowerCase(), programme: GNOSIS_INDEXED_PROGRAMME }, now, "gnosis")
   if (!initial.data.signingValidator) throw new ApiError("not_indexed", 503, "The signing address has not been indexed.")
   const signer = object(initial.data.signingValidator), signerId = string(signer.id)
   if (signerId !== target.toLowerCase()) throw malformed()
@@ -83,7 +89,7 @@ export async function history(fetcher: Fetcher, env: Endpoints, target: Address,
   let after = since - 1
   for (let page = 0; ; page++) {
     if (page >= 50) throw new ApiError("history_too_large", 503, "The history exceeds the response limit.")
-    const result = await graph(fetcher, env.SUBGRAPH_URL_GNOSIS, HISTORY, {
+    const result = await graph(fetcher, gateway(env, "gnosis"), HISTORY, {
       hash: initial.freshness.blockHash, programme: GNOSIS_INDEXED_PROGRAMME, signer: signerId, since, until, after,
     }, now, "gnosis", initial.freshness.blockHash)
     const consensus = array(result.data.consensusDays), days = array(result.data.validatorDays)
@@ -136,7 +142,7 @@ export function decodeCursor(encoded: string | undefined, target: Address): Curs
   } catch { throw new ApiError("invalid_cursor", 400, "The events cursor is invalid for this validator.") }
 }
 export async function events(fetcher: Fetcher, env: Endpoints, target: Address, cursor: Cursor | undefined, now: number) {
-  const r = await graph(fetcher, env.SUBGRAPH_URL_MAINNET, EVENTS, {
+  const r = await graph(fetcher, gateway(env, "mainnet"), EVENTS, {
     id: target.toLowerCase(), stakeAfter: cursor?.stake ?? "", withdrawalAfter: cursor?.withdrawal ?? "",
     block: cursor ? { hash: cursor.hash } : null,
   }, now, "mainnet", cursor?.hash)

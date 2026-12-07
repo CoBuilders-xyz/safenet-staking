@@ -30,7 +30,7 @@
     "generate:proofs": "tsx scripts/generate-merkle-tree.ts",
     "codegen": "graphql-codegen --config codegen.ts",
     "codegen:check": "tsx scripts/codegen-check.ts",
-    "codegen:live-check": "tsx scripts/codegen-live-check.ts",
+    "codegen:live-check": "node --env-file-if-exists=../../.env.local --import tsx scripts/codegen-live-check.ts",
     "i18n:extract": "tsx scripts/i18n-extract.ts",
     "i18n:check": "tsx scripts/i18n-extract.ts --check"
   },

@@ -58,7 +58,7 @@ some of them, and the e2e suite relies on that to point the app at mocks.
   staking contract, the SAFE token, the MerkleDrop (`VITE_MERKLE_DROP_ADDRESS` overrides it) and
   the sanctions oracle. `deployBlock` is `VITE_STAKING_DEPLOY_BLOCK` or core's scan floor.
 - `src/config/subgraphs.ts`: `VITE_SUBGRAPH_URL_MAINNET` and `VITE_SUBGRAPH_URL_GNOSIS` when set,
-  otherwise the defaults in `packages/core/src/subgraphs.ts`, which are Studio deployments.
+  otherwise the Network gateway for `VITE_GRAPH_API_KEY`, otherwise no endpoint.
 
 Every `VITE_` value is public in the bundle. Never give a secret a `VITE_` name.
 
@@ -384,4 +384,4 @@ MerkleDrop's root. This repository sets a root only on an Anvil fork.
 Ports come from `.env.ports` at the repository root: `E2E_PORT`, `FORK_PORT`, `ANVIL_PORT`
 (`e2e/ports.ts`). Without the file, 5174, 5178 and 8545.
 
-- Gateway selection: explicit subgraph URL overrides win, then `VITE_GRAPH_API_KEY` (web) or `GRAPH_API_KEY` (CLI/MCP), then Studio account 1763864. See GRAPH-GATEWAY.md at the repository root. Never commit a key.
+- Gateway selection: an explicit subgraph URL override wins, then the Network gateway for `VITE_GRAPH_API_KEY` (web) or `GRAPH_API_KEY` (CLI/MCP). With neither there is no endpoint, and the error names both; there is no Studio fallback. See GRAPH-GATEWAY.md at the repository root. Never commit a key.
