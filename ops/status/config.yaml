@@ -3,14 +3,14 @@
 # Gatus expands each environment variable in dollar-brace form before it reads this file; an unset one
 # becomes empty. Secrets are only ever such names; no value is written here.
 #
-# The subgraph IDs, Studio URLs, gateways, public RPCs and ENS name below come from packages/core,
-# and tools/__tests__/status-config.test.mjs fails when core changes and this file does not. The
+# The subgraph IDs, gateways, public RPCs and ENS name below come from packages/core, and
+# tools/__tests__/status-config.test.mjs fails when core changes and this file does not. The
 # Worker URLs are the repository variables VITE_VALIDATOR_INFO_URL and VITE_ALERTS_API_URL, by hand:
 # change them here when the Workers move.
 #
 # Severity, in the alert description and the Friday payload:
 #   P1  a way in for users is down: the web app on either origin, the API, the alerts Worker.
-#   P2  one redundant piece is down: an IPFS gateway, a subgraph, a Studio fallback, an npm package.
+#   P2  one redundant piece is down: an IPFS gateway, a subgraph, an npm package.
 # Orbitor alone is "warning": it answers 504 now and then while every other path works.
 
 storage:
@@ -211,6 +211,8 @@ endpoints:
   # Indexing: each subgraph on the Network gateway, the production read path. The key goes in a
   # header, never the URL, so neither the page nor an alert payload carries it. The gateway
   # answers 200 with "errors" when it cannot serve, so the conditions read the body.
+  # No Studio deployment is checked: Studio deleted the versions packages/core names on
+  # 2026-12-04, and no other version is live. Add the checks back when a new one is published.
   - name: Mainnet subgraph (Network)
     group: Indexing
     url: https://gateway.thegraph.com/api/subgraphs/id/K1gHS5P5vZU3LApqchuuQxkmZGDDAUavkQUdGDV7Vxs
@@ -238,39 +240,6 @@ endpoints:
     headers:
       Content-Type: application/json
       Authorization: Bearer ${GRAPH_API_KEY}
-    body: '{"query":"{ _meta { block { number } hasIndexingErrors } }"}'
-    conditions:
-      - "[STATUS] == 200"
-      - "[BODY].data._meta.hasIndexingErrors == false"
-      - "[BODY].data._meta.block.number > 0"
-    alerts: *alerts-p2
-
-  # The Studio deployments core names as the default when no key is set. No key needed.
-  - name: Mainnet subgraph (Studio fallback)
-    group: Indexing
-    url: https://api.studio.thegraph.com/query/1763864/safenet-mainnet/e66567d
-    method: POST
-    interval: 5m
-    client:
-      timeout: 30s
-    headers:
-      Content-Type: application/json
-    body: '{"query":"{ _meta { block { number } hasIndexingErrors } }"}'
-    conditions:
-      - "[STATUS] == 200"
-      - "[BODY].data._meta.hasIndexingErrors == false"
-      - "[BODY].data._meta.block.number > 0"
-    alerts: *alerts-p2
-
-  - name: Gnosis subgraph (Studio fallback)
-    group: Indexing
-    url: https://api.studio.thegraph.com/query/1763864/safenet-gnosis/e66567d
-    method: POST
-    interval: 5m
-    client:
-      timeout: 30s
-    headers:
-      Content-Type: application/json
     body: '{"query":"{ _meta { block { number } hasIndexingErrors } }"}'
     conditions:
       - "[STATUS] == 200"

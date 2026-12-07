@@ -22,7 +22,6 @@ from a response header.
 | API | API validators | 2 min | `/v1/validators` answers 200 with a JSON array whose first element has an `address` | P1 |
 | Alerts | Alerts health | 2 min | `/health` answers 200 with `"healthy": true` | P1 |
 | Indexing | Mainnet subgraph (Network), Gnosis subgraph (Network) | 5 min | the Network gateway answers `_meta` with a block and `hasIndexingErrors: false` | P2 |
-| Indexing | Mainnet subgraph (Studio fallback), Gnosis subgraph (Studio fallback) | 5 min | the same, on the Studio deployments in `packages/core` | P2 |
 
 Three suites check correctness. Gatus alerts on them but keeps no uptime for them:
 
@@ -32,9 +31,12 @@ Three suites check correctness. Gatus alerts on them but keeps no uptime for the
 | Indexing | Mainnet subgraph is fresh | 10 min | the Network subgraph answers at the chain's finalized block, by hash | P2 |
 | Indexing | Gnosis subgraph is fresh | 10 min | the same on Gnosis | P2 |
 
-`tools/__tests__/status-config.test.mjs` fails when `packages/core` changes a subgraph ID, a Studio
-version, a gateway, the ENS name or a public RPC and `config.yaml` does not follow. A new Studio
-version in core therefore needs the same change here.
+`tools/__tests__/status-config.test.mjs` fails when `packages/core` changes a subgraph ID, a
+gateway, the ENS name or a public RPC and `config.yaml` does not follow.
+
+No Studio deployment is checked. Studio deleted the versions `packages/core` names on 2026-12-04,
+and no other version is live, so a check on them would stay red. When a new Studio version is
+published, add a check for it and change the test, which now fails on any Studio URL.
 
 ### How a release is followed
 
@@ -88,14 +90,18 @@ Set these on the Railway service. Never write a value in this repository.
 | Name | Required | What it is |
 |---|---|---|
 | `GRAPH_API_KEY` | yes | The Graph gateway key for the subgraph checks. Gatus sends it in a header, never in a URL, so the page and the alerts do not show it |
-| `SLACK_WEBHOOK_URL` | yes | A Slack incoming webhook, for P1 alerts |
+| `SLACK_WEBHOOK_URL` | in production | A Slack incoming webhook, for P1 alerts. Staging runs without it |
 | `FRIDAY_WEBHOOK_URL` | yes | Friday's webhook, for every alert |
 | `FRIDAY_WEBHOOK_KEY` | yes | The bearer token Friday expects |
 | `GATUS_SQLITE_PATH` | no | The SQLite file. Default `/data/gatus.db`, on the volume |
 | `PORT` | no | Railway sets it. Default 8080 |
 
-Without a Slack or Friday value, Gatus starts and ignores that provider: it logs
-`ignoredProviders=[...]` and sends nothing there. Without `GRAPH_API_KEY`, the Network checks fail.
+Without a Slack or Friday URL, Gatus starts and ignores that provider: it logs
+`ignoredProviders=[...]` and sends nothing there. A staging service can therefore run with no
+Slack webhook. Without `FRIDAY_WEBHOOK_KEY`, Gatus still posts to Friday, with an empty bearer
+token; set the key so that Friday accepts the alerts. Without `GRAPH_API_KEY`, the Network checks
+and the freshness suites fail. `check-config.sh` starts Gatus with every variable, then without
+Slack and the Friday key.
 
 ## Deploy on Railway
 
@@ -165,5 +171,4 @@ A red export run opens a `ci-red` issue, as the other scheduled workflows do. It
 
 At these intervals, the status page sends about 26,000 queries a month to the Network gateway:
 two checks every 5 minutes and two freshness queries every 10 minutes. The API's `/v1/health`,
-checked every 5 minutes, sends about 17,000 more, from the API Worker's own key. Each Studio
-deployment receives about 290 queries a day, well under its limit of about 3,000.
+checked every 5 minutes, sends about 17,000 more, from the API Worker's own key.
