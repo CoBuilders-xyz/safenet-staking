@@ -29,9 +29,7 @@
       ]
     },
     "//#test:tools": {
-      "inputs": [
-        "tools/**"
-      ],
+      "cache": false,
       "outputs": []
     },
     "check": {},

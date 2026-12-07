@@ -18,10 +18,12 @@ the script reads itself. In CI it is the secret of the same name, and
 `.github/workflows/subgraphs-deploy.yml` deploys on a manual run. The key never goes on a command
 line or into `~/.graph-cli.json`: `tools/deploy-studio.mjs` explains how.
 
-Studio indexes a new version from the start block in `packages/core`. Check it by deployment
-hash, not by name: the name can still answer from the previous version. A deploy retires older
-version labels of the slug, so the same change moves this chain's default query URL in
-`packages/core/src/subgraphs.ts`; the web app and the parity run read it from there.
+Studio indexes a new version from the start block in `packages/core`. Check it by deployment hash,
+not by name: the name can still answer from the previous version. No reader queries a Studio
+version: the web app, the API, the CLI, parity and the snapshots read the subgraph published on
+The Graph Network, by the ID in `packages/core/src/subgraphs.ts`
+([GRAPH-GATEWAY.md](../../GRAPH-GATEWAY.md)). A Studio version is for checking a build before it
+is published there.
 
 To check a deployed version against the chain, point the differential at its query URL:
 

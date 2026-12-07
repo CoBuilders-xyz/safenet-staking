@@ -25,7 +25,7 @@ import { parseArgs } from "node:util"
 import {
   createContext, fetchValidatorsWithWindow, getStatus, networkWithdrawals, readQueue, showValidator,
 } from "@cobuilders/safenet-cli/lib"
-import { missingSubgraphError, subgraphTargets } from "@cobuilders/safenet-core"
+import { subgraphTargets } from "@cobuilders/safenet-core"
 import { githubToken, lastSefCommit, querySubgraph } from "@cobuilders/safenet-core/parity"
 import { collect } from "../dataset.js"
 import { pinContext, pinFetch } from "../pinned.js"
@@ -45,7 +45,9 @@ run(SCRIPT, async () => {
       "which needs an archive endpoint. Nothing was written")
   }
   const targets = subgraphTargets({ graphApiKey: process.env.GRAPH_API_KEY })
-  if (!targets.mainnet || !targets.gnosis) fail(SCRIPT, `${missingSubgraphError("mainnet", "", false).message} Nothing was written`)
+  if (!targets.mainnet || !targets.gnosis) {
+    fail(SCRIPT, "GRAPH_API_KEY is empty. Both subgraphs are read through The Graph Network gateway with it. Nothing was written")
+  }
   const { mainnet: mainnetTarget, gnosis: gnosisTarget } = targets
   const gh = githubToken()
   const ctx = createContext({ rpcUrl, githubToken: gh.token })

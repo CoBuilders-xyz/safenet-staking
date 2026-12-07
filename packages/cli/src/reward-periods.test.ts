@@ -258,6 +258,12 @@ test("a failed gateway leaves the periods unavailable, with no other provider an
   assert.doesNotMatch(rt.stdout() + rt.stderr(), /test-only-private-marker|Studio/)
 })
 
+test("without GRAPH_API_KEY, a failed RPC scan still says which variables to set", async () => {
+  const rt = fakeRuntime({ env: {}, logsRefused: true })
+  assert.equal(await run(["rewards", "history", STAKER, "--json"], rt), 1)
+  assert.match(rt.stdout() + rt.stderr(), /No mainnet subgraph is configured: set GRAPH_API_KEY .* or SUBGRAPH_URL_MAINNET/)
+})
+
 test("without GRAPH_API_KEY or SUBGRAPH_URL_MAINNET, history says which to set and still reads the claims from the chain", async () => {
   const rt = fakeRuntime({ env: {} })
   assert.equal(await run(["rewards", "history", STAKER, "--json"], rt), 0)

@@ -18,6 +18,7 @@ import { BaseError, HttpRequestError, type Address, type Hash, type Hex } from "
 import { CONTRACTS, missingSubgraphError, SUBGRAPH_STALE_AFTER_SECONDS, merkleDropAbi,
   rewardPeriodWindows, attributeRewardClaims, compareRewardPeriodEnds } from "@cobuilders/safenet-core"
 import type { Context } from "./context.js"
+import { SafenetError } from "./errors.js"
 import { redactUrls } from "./redact.js"
 
 export interface RewardPeriod {
@@ -95,7 +96,8 @@ async function query<T>(ctx: Context, url: string, text: string): Promise<T> {
  * malformed setting in an error.
  */
 export function subgraphUrl(ctx: Context): string {
-  if (!ctx.subgraphUrl) throw missingSubgraphError("mainnet")
+  // A SafenetError, so the history error keeps it when the RPC scan also fails.
+  if (!ctx.subgraphUrl) throw new SafenetError(missingSubgraphError("mainnet").message)
   let url: URL
   try {
     url = new URL(ctx.subgraphUrl)

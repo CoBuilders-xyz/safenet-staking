@@ -34,11 +34,10 @@ for (const chain of ["mainnet", "gnosis"] as ChainKey[]) {
   if (!res.ok) throw new Error(`${chain}: the endpoint answered HTTP ${res.status}`)
   const body = (await res.json()) as { data?: IntrospectionQuery; errors?: { message: string }[]; message?: string }
   if (body.errors?.length) throw new Error(`${chain}: ${body.errors.map((e) => e.message).join("; ")}`)
-  // Studio answers a retired version label with HTTP 200 and {"message":"Not found"}.
   if (!body.data) {
     throw new Error(
-      `${chain}: the endpoint answered "${body.message ?? "no data"}"; check VITE_SUBGRAPH_URL_${chain.toUpperCase()}, ` +
-        "or the default in packages/core/src/subgraphs.ts when it is unset",
+      `${chain}: the endpoint answered "${body.message ?? "no data"}"; check VITE_GRAPH_API_KEY, ` +
+        `and VITE_SUBGRAPH_URL_${chain.toUpperCase()} when it is set`,
     )
   }
   const schema = buildClientSchema(body.data)

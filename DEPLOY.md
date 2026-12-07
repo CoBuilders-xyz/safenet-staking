@@ -106,15 +106,16 @@ Worker until someone deletes them, unused. The first API deploy after this chang
 1. Check that the repository can read the organization secret `GRAPH_API_KEY`. The run fails by
    name before it uploads the Worker if it cannot.
 2. Run *Workers deploy* from `main` with target `api`, and approve it.
-3. Check that `/v1/health` answers 200 with `"status": "ok"`, and that `/v1/system/stats` answers
-   200.
+3. Wait two minutes: the API caches subgraph answers for up to a minute, so an earlier check can
+   read what the previous version cached. Then check that `/v1/health` answers 200 with
+   `"status": "ok"`, and that `/v1/system/stats` answers 200.
 4. Delete the two old secrets, which still hold the key in a URL:
    ```sh
    pnpm --filter @cobuilders/safenet-api exec cf workers secrets delete SUBGRAPH_URL_MAINNET --worker safenet-api
    pnpm --filter @cobuilders/safenet-api exec cf workers secrets delete SUBGRAPH_URL_GNOSIS --worker safenet-api
    ```
    Or delete them in the Cloudflare dashboard, under the Worker's settings. Each deletion makes a
-   new version with the same code. Check `/v1/health` again.
+   new version with the same code. Wait two minutes again, then check `/v1/health`.
 
 Do not delete them before the deploy: until then, the deployed code reads them.
 

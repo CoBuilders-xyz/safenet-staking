@@ -158,7 +158,9 @@ gateway, so no URL it fetches carries the key. Without it, every subgraph route 
 names it. For local development, put a key in `apps/api/.dev.vars`.
 No storage bindings are required: the implementation uses the Cache API.
 
-After approval, build and inspect `cf deploy --dry-run --prebuilt --mode production` from `apps/api`.
-Publish that exact reviewed output with `cf deploy --prebuilt --mode production`. Then run smoke,
+Deploy with the *Workers deploy* workflow ([DEPLOY.md](../../DEPLOY.md)): it uploads `GRAPH_API_KEY`
+with the version. A deploy by hand must pass `--secrets-file` with `GRAPH_API_KEY` too: `cf`
+requires every declared secret, and a Worker deployed before December 2026 does not hold it.
+To inspect the output first, run `cf deploy --dry-run --prebuilt --mode production` from `apps/api`. Then run smoke,
 reference rendering and load against the published origin. Check actual logs and traces.
 Local success does not satisfy the issue's requirement that all six endpoints be live.

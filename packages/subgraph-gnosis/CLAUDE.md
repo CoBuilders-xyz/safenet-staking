@@ -46,9 +46,10 @@ the script reads itself. In CI it is the secret of the same name, and
 line or into `~/.graph-cli.json`: `tools/deploy-studio.mjs` explains how.
 
 Check indexing by deployment hash, not by name: the name can still answer from the previous
-version. A deploy retires older version labels of the slug, so the same change moves this
-chain's default query URL in `packages/core/src/subgraphs.ts`; the web app and the parity run
-read it from there.
+version. No reader queries a Studio version: the web app, the API, the CLI, parity and the
+snapshots read the subgraph published on The Graph Network, by the ID in
+`packages/core/src/subgraphs.ts` ([GRAPH-GATEWAY.md](../../GRAPH-GATEWAY.md)). A Studio version is
+for checking a build before it is published there.
 
 `metrics-poc.ts` scans Beta's contracts. Use its explicit historical window for the
 Beta differential. Today's SEF participation rates describe Aegis and cannot validate Beta.
