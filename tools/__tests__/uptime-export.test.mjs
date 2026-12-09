@@ -105,6 +105,7 @@ test("buildReport reads each endpoint's uptimes and events, and each suite", asy
   assert.equal(check.time.last8d.outages[0].minutes, 60)
   assert.equal(check.time.previousMonth.uptime, 1)
   assert.deepEqual(report.suites, [{ key: "web_same", group: "Web", name: "Same | release", runs: 2, passed: 1, since: "2026-12-07T09:00:00Z" }])
+  assert.match(report.timeBasis, /last known state/)
 })
 
 test("buildReport fails when the status page does not answer", async () => {
