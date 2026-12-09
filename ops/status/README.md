@@ -17,7 +17,7 @@ from a response header.
 | Web | Web app via ENS (safenet.cobuilders.eth.limo) | 2 min | the same | P1 |
 | Distribution | IPFS gateway Filebase | 5 min | `/ipns/safenet.cobuilders.eth/index.html` answers 200 with the title | P2 |
 | Distribution | IPFS gateway Orbitor | 5 min | the same | warning |
-| Distribution | npm @cobuilders/safenet-cli, npm @cobuilders/safenet-mcp | 24 h | the registry answers the package's `latest` dist-tag with its name: the package is installable. It does not check which version `beta` names | P2 |
+| Distribution | npm @cobuilders/safenet-cli, npm @cobuilders/safenet-mcp | 12 h | the registry answers the package's `latest` dist-tag with its name: the package is installable. It does not check which version `beta` names | P2 |
 | API | API health | 5 min | `/v1/health` answers 200 with `"status": "ok"` | P1 |
 | API | API validators | 2 min | `/v1/validators` answers 200 with a JSON array whose first element has an `address` | P1 |
 | Alerts | Alerts health | 2 min | `/health` answers 200 with `"healthy": true` | P1 |
@@ -149,10 +149,13 @@ artifact. Per check, the report has:
 - Gatus's uptime for 24 hours, 7 days and 30 days: successful checks over all checks;
 - the share of time healthy, from the changes of state, for the last 8 days, the month to date
   and the previous month, with how much of each window the data covers. Time before the oldest
-  change Gatus kept counts as not observed, never as up or down;
+  change Gatus kept counts as not observed, never as up or down. This figure is an estimate:
+  Gatus records no change while it is down itself, so a check keeps its last state through an
+  outage of the status page;
 - each period of downtime in the last 8 days.
 
-The 8-day window overlaps the run before, so a run that fails or comes late loses nothing.
+The 8-day window overlaps the run before by one day, so a run up to a day late loses nothing.
+After a missed run, the list of downtime has a gap; the two month windows still cover it.
 
 With the repository variables `CLOUDFLARE_ACCOUNT_ID` and `ALERTS_D1_DATABASE_ID`, and the
 repository secret `ALERTS_D1_READ_TOKEN`, a Cloudflare token that can only read D1, the export

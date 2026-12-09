@@ -14,6 +14,8 @@
 //           not by age, so they reach further back than its uptime. The report says how much of
 //           each window the events cover. Gatus writes an event on every change, so one failed
 //           check counts as downtime until the next success, whatever the alert threshold.
+//           It is an estimate: Gatus writes no event while it is down itself, so a check keeps
+//           its last state through an outage of the status page.
 //
 // Suites keep no uptime in Gatus; the report gives the share of their last 100 runs that passed,
 // the most Gatus's API returns in one page.
@@ -154,8 +156,9 @@ export function renderMarkdown(report) {
     "",
     `From ${report.statusUrl}, generated ${report.generatedAt}. Target: ${percent(report.sla)} per service.`,
     "",
-    "Time: the share of each window a check was healthy, from its state changes. Checks: Gatus's own",
-    "uptime, successful checks over all checks.",
+    "Time: the share of each window a check was healthy, from its state changes. It is an estimate:",
+    "a check keeps its last state while the status page itself is down. Checks: Gatus's own uptime,",
+    "successful checks over all checks.",
     "",
     `| Group | Check | ${last8d.label} | ${monthToDate.label} | ${previousMonth.label} | Checks 24 h | Checks 7 d | Checks 30 d |`,
     "|---|---|---|---|---|---|---|---|",

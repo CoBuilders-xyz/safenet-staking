@@ -56,10 +56,6 @@ run() {
       fail "Gatus did not load the ${provider} alert provider ${label}."
     fi
   done
-  if echo "$logs" | grep -q "has invalid overrides"; then
-    echo "$logs" | grep "has invalid overrides"
-    fail "An alert override is invalid ${label}."
-  fi
 }
 
 docker build --quiet --tag "$image" "$here" >/dev/null

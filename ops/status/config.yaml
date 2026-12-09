@@ -100,8 +100,8 @@ x-alerts-warning: &alerts-warning
       body: |
         {"source":"safenet-status","severity":"warning","status":"[ALERT_TRIGGERED_OR_RESOLVED]","group":"[ENDPOINT_GROUP]","name":"[ENDPOINT_NAME]","url":"[ENDPOINT_URL]","description":"[ALERT_DESCRIPTION]"}
 
-# A daily check alerts on its first failure.
-x-alerts-daily: &alerts-daily
+# A check that runs twice a day alerts on its first failure.
+x-alerts-npm: &alerts-npm
   - type: custom
     failure-threshold: 1
     success-threshold: 1
@@ -158,24 +158,26 @@ endpoints:
       - "[BODY] == pat(*<title>Safenet Staking</title>*)"
     alerts: *alerts-warning
 
-  # npm's view of a dist-tag: latest always exists once a version is published.
+  # npm's view of a dist-tag: latest always exists once a version is published. Every 12 hours,
+  # not 24: Gatus files a check under its hour, and reports an uptime of 0 for a 24-hour window
+  # that holds no check.
   - name: npm @cobuilders/safenet-cli
     group: Distribution
     url: https://registry.npmjs.org/@cobuilders/safenet-cli/latest
-    interval: 24h
+    interval: 12h
     conditions:
       - "[STATUS] == 200"
       - "[BODY].name == @cobuilders/safenet-cli"
-    alerts: *alerts-daily
+    alerts: *alerts-npm
 
   - name: npm @cobuilders/safenet-mcp
     group: Distribution
     url: https://registry.npmjs.org/@cobuilders/safenet-mcp/latest
-    interval: 24h
+    interval: 12h
     conditions:
       - "[STATUS] == 200"
       - "[BODY].name == @cobuilders/safenet-mcp"
-    alerts: *alerts-daily
+    alerts: *alerts-npm
 
   # API: the validator REST API. /v1/health is not cached and queries both subgraphs on the
   # Network gateway each time, so it runs every five minutes, not every minute.
