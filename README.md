@@ -9,9 +9,9 @@ They share one package of constants, so every address, start block and ABI is wr
 [![Parity with SEF](https://github.com/CoBuilders-xyz/safenet-staking/actions/workflows/parity.yml/badge.svg)](https://github.com/CoBuilders-xyz/safenet-staking/actions/workflows/parity.yml)
 [![Availability](https://github.com/CoBuilders-xyz/safenet-staking/actions/workflows/availability.yml/badge.svg)](https://github.com/CoBuilders-xyz/safenet-staking/actions/workflows/availability.yml)
 
-Each day, the Studio deployments named in `packages/core/src/subgraphs.ts` are compared with
-SEF's published figures at their publish instant: the Mainnet staked total to the wei, and each
-validator's Gnosis participation rate as the identical double.
+Each day, our subgraphs on The Graph Network, by the IDs in `packages/core/src/subgraphs.ts`, are
+compared with SEF's published figures at their publish instant: the Mainnet staked total to the
+wei, and each validator's Gnosis participation rate as the identical double.
 
 Every six hours, the production deployment is checked: it answers with the interface's title and
 serves the entry script of its build. The ENS name must serve the same `index.html`. Each public

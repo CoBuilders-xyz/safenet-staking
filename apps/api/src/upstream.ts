@@ -1,4 +1,4 @@
-import { SUBGRAPH_STALE_AFTER_SECONDS } from "@cobuilders/safenet-core"
+import { SUBGRAPH_STALE_AFTER_SECONDS, type SubgraphTarget } from "@cobuilders/safenet-core"
 
 export class ApiError extends Error {
   constructor(readonly code: string, readonly status: 400 | 404 | 500 | 502 | 503 | 504, message: string) {
@@ -76,12 +76,12 @@ export async function json(fetcher: Fetcher, url: string, init: RequestInit = {}
 }
 export const META = "_meta { block { number hash timestamp } hasIndexingErrors }"
 export async function graph(
-  fetcher: Fetcher, url: string, query: string, variables: Record<string, unknown>,
+  fetcher: Fetcher, endpoint: SubgraphTarget | undefined, query: string, variables: Record<string, unknown>,
   now: number, source: string, pinnedHash?: string,
 ): Promise<{ data: Record<string, unknown>; freshness: Freshness; expiresAt: number }> {
-  if (!url) throw new ApiError("unconfigured", 503, "A subgraph endpoint is not configured.")
-  const answer = object(await json(fetcher, url, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }),
+  if (!endpoint) throw new ApiError("unconfigured", 503, "A subgraph endpoint is not configured: the Worker has no GRAPH_API_KEY.")
+  const answer = object(await json(fetcher, endpoint.url, {
+    method: "POST", headers: { ...endpoint.headers, "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }),
   }))
   if (answer.errors !== undefined && array(answer.errors).length) {
     throw new ApiError("upstream_query_failed", 502, "A subgraph could not answer the query.")

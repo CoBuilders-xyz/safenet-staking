@@ -3,24 +3,20 @@
  *
  * Codegen checks the documents against a schema derived from each schema.graphql
  * (scripts/subgraph-api-schema.ts). That derivation follows graph-node's rules but is ours, so
- * this checks the same documents against what a node actually serves. With nothing set it reads
- * the defaults in packages/core, the Studio deployments. Set VITE_SUBGRAPH_URL_MAINNET and
+ * this checks the same documents against what a node actually serves. With VITE_GRAPH_API_KEY it
+ * reads both subgraphs on The Graph Network gateway. Set VITE_SUBGRAPH_URL_MAINNET and
  * VITE_SUBGRAPH_URL_GNOSIS to point it at the local node after deploying both subgraphs there,
- * or at another deployment.
+ * or at another deployment. With neither, it fails and names them.
  *
  *   pnpm --filter @cobuilders/safenet-web codegen:live-check
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { parseEnv } from "node:util"
 import { buildClientSchema, getIntrospectionQuery, parse, validate, type IntrospectionQuery } from "graphql"
-import { subgraphEndpoints, type ChainKey } from "@cobuilders/safenet-core"
+import { missingSubgraphError, subgraphEndpoints, type ChainKey } from "@cobuilders/safenet-core"
 
 const ROOT = resolve(import.meta.dirname, "..")
-const portsFile = resolve(ROOT, "../../.env.ports")
-const ports = existsSync(portsFile) ? parseEnv(readFileSync(portsFile, "utf8")) : {}
 const endpoints = subgraphEndpoints({
-  graphNodePort: process.env.GRAPH_NODE_PORT ?? ports.GRAPH_NODE_PORT,
   graphApiKey: process.env.VITE_GRAPH_API_KEY,
   overrides: { mainnet: process.env.VITE_SUBGRAPH_URL_MAINNET, gnosis: process.env.VITE_SUBGRAPH_URL_GNOSIS },
 })
@@ -28,7 +24,7 @@ const endpoints = subgraphEndpoints({
 let failures = 0
 for (const chain of ["mainnet", "gnosis"] as ChainKey[]) {
   const url = endpoints[chain]
-  if (!url) throw new Error(`${chain}: no endpoint`)
+  if (!url) throw missingSubgraphError(chain, "VITE_")
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -38,11 +34,10 @@ for (const chain of ["mainnet", "gnosis"] as ChainKey[]) {
   if (!res.ok) throw new Error(`${chain}: the endpoint answered HTTP ${res.status}`)
   const body = (await res.json()) as { data?: IntrospectionQuery; errors?: { message: string }[]; message?: string }
   if (body.errors?.length) throw new Error(`${chain}: ${body.errors.map((e) => e.message).join("; ")}`)
-  // Studio answers a retired version label with HTTP 200 and {"message":"Not found"}.
   if (!body.data) {
     throw new Error(
-      `${chain}: the endpoint answered "${body.message ?? "no data"}"; check VITE_SUBGRAPH_URL_${chain.toUpperCase()}, ` +
-        "or the default in packages/core/src/subgraphs.ts when it is unset",
+      `${chain}: the endpoint answered "${body.message ?? "no data"}"; check VITE_GRAPH_API_KEY, ` +
+        `and VITE_SUBGRAPH_URL_${chain.toUpperCase()} when it is set`,
     )
   }
   const schema = buildClientSchema(body.data)

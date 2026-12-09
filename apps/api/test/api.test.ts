@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { SEF_DATA, SUBGRAPH_STALE_AFTER_SECONDS, GNOSIS_INDEXED_PROGRAMME } from "@cobuilders/safenet-core"
+import { NETWORK_GATEWAY_URLS, SEF_DATA, SUBGRAPH_STALE_AFTER_SECONDS, GNOSIS_INDEXED_PROGRAMME } from "@cobuilders/safenet-core"
 import { createApp } from "../src/index.js"
-import { ENV, HASH, NOW, OTHER, TARGET, graphData, meta, raw, sefRun, upstream, type FixtureOptions } from "./fixtures.js"
+import { ENV, GRAPH_API_KEY, HASH, NOW, OTHER, TARGET, graphData, meta, raw, sefRun, upstream, type FixtureOptions } from "./fixtures.js"
 
 function app(options: FixtureOptions = {}) { return createApp({ fetch: upstream(options), ens: async () => null, now: () => NOW }) }
 async function get(path: string, options: FixtureOptions = {}) { return app(options).request(`http://api.test/v1/${path}`, {}, ENV) }
@@ -308,7 +308,7 @@ test("health never reuses SEF metadata beyond 60 seconds even when list routes p
   }
 })
 
-test("GitHub secret authenticates only GitHub API metadata and never enters responses or caches", async () => {
+test("GitHub secret authenticates only GitHub API metadata, the Graph key only the gateway, and neither enters responses or caches", async () => {
   const github: string[] = [SEF_DATA.validatorInfoCommits, SEF_DATA.updateRuns]
   for (const token of [undefined, "fixture-only-github-credential"]) {
     for (const route of ["validators", "health"]) {
@@ -326,9 +326,12 @@ test("GitHub secret authenticates only GitHub API metadata and never enters resp
       assert.ok(seen.size >= 3)
       for (const url of github) assert.ok(seen.has(url))
       for (const [url, authorization] of seen) {
-        assert.equal(authorization, github.includes(url) && token ? `Bearer ${token}` : null)
+        const gateway = Object.values(NETWORK_GATEWAY_URLS).includes(url)
+        assert.equal(authorization, github.includes(url) && token ? `Bearer ${token}` : gateway ? `Bearer ${GRAPH_API_KEY}` : null)
+        assert.ok(!url.includes(GRAPH_API_KEY))
       }
-      assert.doesNotMatch(await response.text() + JSON.stringify([...response.headers]) + cached.join(""), /fixture-only-github-credential/)
+      assert.doesNotMatch(await response.text() + JSON.stringify([...response.headers]) + cached.join(""),
+        new RegExp(`fixture-only-github-credential|${GRAPH_API_KEY}`))
     }
   }
 })
@@ -477,4 +480,22 @@ test("detail preserves nullable registration separately from first observation",
     assert.equal(data.registeredAtTimestamp, registeredAtTimestamp)
     assert.equal(data.firstSeenAtTimestamp, "1774528907")
   }
+})
+
+test("without GRAPH_API_KEY the subgraph routes answer 503 and name it, and old SUBGRAPH_URL_* secrets are ignored", async () => {
+  const seen: string[] = []
+  const original = upstream()
+  const a = createApp({ ens: async () => null, now: () => NOW, fetch: (async (input, init) => {
+    seen.push(String(input))
+    return original(input, init)
+  }) as typeof fetch })
+  // What the Worker held before this change: full URLs with a key in the path, as secrets.
+  const legacy = { SUBGRAPH_URL_MAINNET: "https://legacy.test/api/old-key/mainnet", SUBGRAPH_URL_GNOSIS: "https://legacy.test/api/old-key/gnosis" }
+  const r = await a.request("http://api.test/v1/system/stats", {}, { ...legacy, GRAPH_API_KEY: "" })
+  assert.equal(r.status, 503)
+  assert.match(JSON.stringify(await r.json()), /no GRAPH_API_KEY/)
+  assert.ok(seen.every(url => !url.includes("legacy.test")))
+  const ok = await a.request("http://api.test/v1/system/stats", {}, { ...legacy, ...ENV })
+  assert.equal(ok.status, 200)
+  assert.ok(seen.every(url => !url.includes("legacy.test")))
 })

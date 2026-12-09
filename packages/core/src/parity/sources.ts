@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { createPublicClient, fallback, http } from "viem"
 import { CHAINS, rpcUrls, type ChainKey } from "../chains.js"
 import { CONTRACTS, SEF_DATA } from "../contracts.js"
-import { DEFAULT_GRAPH_NODE_PORT, subgraphEndpoints } from "../subgraphs.js"
+import { missingSubgraphError, subgraphTargets, type SubgraphTarget } from "../subgraphs.js"
 import { blockAtTimestamp } from "./blocks.js"
 import { parseLastCommit, type ParityState, type SefCommit } from "./compare.js"
 
@@ -38,8 +38,7 @@ export function unreachable(family: EndpointFamily, chain: ChainKey, cause: unkn
     rpc: [`the ${chain} RPC`, `${rpcVariable}; when it is unset, the public endpoints in packages/core are used`],
     subgraph: [
       `the ${chain} subgraph`,
-      `${chain === "mainnet" ? "SUBGRAPH_URL_MAINNET" : "SUBGRAPH_URL_GNOSIS"}; when it is unset, ` +
-        "the default in packages/core is used: the deployed subgraph, or the local graph-node on GRAPH_NODE_PORT",
+      `GRAPH_API_KEY, and ${chain === "mainnet" ? "SUBGRAPH_URL_MAINNET" : "SUBGRAPH_URL_GNOSIS"} when it is set`,
     ],
   }[family]
   return new Error(`could not reach ${what} (${redact((why ?? "no reason given").split("\n")[0]!)}); check ${hint}`)
@@ -101,31 +100,30 @@ export async function sefAsset<T>(chain: ChainKey, sha: string, file: string): P
 
 /**
  * The subgraph a run reads: `SUBGRAPH_URL_MAINNET` or `SUBGRAPH_URL_GNOSIS` when set and not
- * empty, else GRAPH_API_KEY selects the Network gateway, else Studio for each chain. A chain
- * whose default is the local graph-node is read on GRAPH_NODE_PORT, the port `pnpm graph:up`
- * used. The same rule as subgraphEndpoints, over the environment instead of the build. One
- * variable per chain, because `pnpm test:parity` runs both packages from one environment.
+ * empty, such as a local graph-node, else the Network gateway with GRAPH_API_KEY in a header.
+ * Throws, naming both variables, when neither is set. One variable per chain, because
+ * `pnpm test:parity` runs both packages from one environment.
  */
-export function subgraphEndpoint(chain: ChainKey): string {
-  return subgraphEndpoints({
+export function subgraphEndpoint(chain: ChainKey): SubgraphTarget {
+  const target = subgraphTargets({
     graphApiKey: process.env.GRAPH_API_KEY,
-    graphNodePort: process.env.GRAPH_NODE_PORT || DEFAULT_GRAPH_NODE_PORT,
     overrides: { mainnet: process.env.SUBGRAPH_URL_MAINNET, gnosis: process.env.SUBGRAPH_URL_GNOSIS },
-  })[chain]!
+  })[chain]
+  if (!target) throw missingSubgraphError(chain)
+  return target
 }
 
 /**
- * One GraphQL query. Studio answers an unknown slug or version with HTTP 200 and
- * {"message":"Not found"}, and a gateway failure with an HTML page; both throw a sentence
- * that names what to check and leaves the URL out. A retired Studio version label is the
- * usual cause of "Not found": a deploy moves the default in packages/core.
+ * One GraphQL query. An endpoint that answers HTTP 200 with {"message":"Not found"} or with no
+ * data, or a gateway failure as an HTML page, throws a sentence that names what to check and
+ * leaves the URL and the headers out.
  */
-export async function querySubgraph<T>(chain: ChainKey, endpoint: string, query: string): Promise<T> {
+export async function querySubgraph<T>(chain: ChainKey, endpoint: SubgraphTarget, query: string): Promise<T> {
   const variable = chain === "mainnet" ? "SUBGRAPH_URL_MAINNET" : "SUBGRAPH_URL_GNOSIS"
-  const hint = `check ${variable}, or the default in packages/core when it is unset`
-  const r = await reach("subgraph", chain, () => fetch(endpoint, {
+  const hint = `check GRAPH_API_KEY, and ${variable} when it is set`
+  const r = await reach("subgraph", chain, () => fetch(endpoint.url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { ...endpoint.headers, "content-type": "application/json" },
     body: JSON.stringify({ query }),
   }))
   if (!r.ok) throw new Error(`the ${chain} subgraph answered HTTP ${r.status}; ${hint}`)

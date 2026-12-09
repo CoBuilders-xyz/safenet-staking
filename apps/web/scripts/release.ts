@@ -51,10 +51,6 @@ for (const key of Object.keys(process.env)) {
   if (key.startsWith("VITE_")) delete process.env[key]
 }
 Object.assign(process.env, publicEnv)
-// vite.config.ts inlines GRAPH_NODE_PORT, from the shell or else from the .env.ports that
-// `pnpm bootstrap` writes per worktree, so a bootstrapped checkout would build another CID. An
-// empty string wins over .env.ports in its `??` chain, and is what CI builds with.
-process.env.GRAPH_NODE_PORT = ""
 // Vite keeps a NODE_ENV already set in the shell, and NODE_ENV=development changes the bundle.
 process.env.NODE_ENV = "production"
 

@@ -15,6 +15,12 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/__tests__/setup.ts"],
+    // core names no keyless subgraph, so the unit tests set synthetic URLs, as the e2e suite does.
+    // Each test mocks the request itself; nothing reaches these hosts.
+    env: {
+      VITE_SUBGRAPH_URL_MAINNET: "https://subgraph.test/mainnet",
+      VITE_SUBGRAPH_URL_GNOSIS: "https://subgraph.test/gnosis",
+    },
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     coverage: {
       provider: "v8",

@@ -30,7 +30,7 @@
     "generate:proofs": "tsx scripts/generate-merkle-tree.ts",
     "codegen": "graphql-codegen --config codegen.ts",
     "codegen:check": "tsx scripts/codegen-check.ts",
-    "codegen:live-check": "tsx scripts/codegen-live-check.ts",
+    "codegen:live-check": "node --env-file-if-exists=../../.env.local --import tsx scripts/codegen-live-check.ts",
     "i18n:extract": "tsx scripts/i18n-extract.ts",
     "i18n:check": "tsx scripts/i18n-extract.ts --check"
   },
@@ -56,7 +56,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-i18next": "17.0.20",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.7",
     "recharts": "3.7.0",
     "tailwind-merge": "3.5.0",
     "viem": "2.46.2",
@@ -81,7 +81,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-basic-ssl": "2.1.4",
     "@vitejs/plugin-react": "5.1.4",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.2",
     "eslint-plugin-react-hooks": "7.0.1",
     "eslint-plugin-react-refresh": "0.4.26",
@@ -94,6 +94,6 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.56.0",
     "vite": "7.3.7",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

@@ -160,7 +160,7 @@ test("a SEF file the commit does not have fails, rather than copy an error page"
 test("a query with a body is refused and never answered from memory", async () => {
   const { base, urls } = countingFetch()
   const { fetch } = pinFetch(base, PINS)
-  const url = "https://api.studio.thegraph.com/query/1/safenet-mainnet/version/latest"
+  const url = "https://gateway.thegraph.com/api/subgraphs/id/test"
   await assert.rejects(fetch(url, { method: "POST", body: "{}" }), /reads the subgraphs itself/)
   await assert.rejects(fetch(new Request(url, { method: "POST", body: "{}" })), /reads the subgraphs itself/)
   assert.equal(urls.length, 0)

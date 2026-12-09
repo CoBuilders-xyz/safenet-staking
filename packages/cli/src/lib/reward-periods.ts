@@ -15,9 +15,10 @@
  * paid out to stakers is not on chain: SEF's files hold it. So a row shows claims, not earnings.
  */
 import { BaseError, HttpRequestError, type Address, type Hash, type Hex } from "viem"
-import { CONTRACTS, withSubgraphFallback, SUBGRAPH_ENDPOINTS, SUBGRAPH_STALE_AFTER_SECONDS, merkleDropAbi,
+import { CONTRACTS, missingSubgraphError, SUBGRAPH_STALE_AFTER_SECONDS, merkleDropAbi,
   rewardPeriodWindows, attributeRewardClaims, compareRewardPeriodEnds } from "@cobuilders/safenet-core"
 import type { Context } from "./context.js"
+import { SafenetError } from "./errors.js"
 import { redactUrls } from "./redact.js"
 
 export interface RewardPeriod {
@@ -89,11 +90,17 @@ async function query<T>(ctx: Context, url: string, text: string): Promise<T> {
   return body.data
 }
 
-/** Parse the endpoint before fetch can repeat a malformed setting in an error. */
+/**
+ * The Mainnet subgraph: the URL the caller resolved from SUBGRAPH_URL_MAINNET or GRAPH_API_KEY.
+ * Throws, naming both, when there is none. Parses the endpoint before fetch can repeat a
+ * malformed setting in an error.
+ */
 export function subgraphUrl(ctx: Context): string {
+  // A SafenetError, so the history error keeps it when the RPC scan also fails.
+  if (!ctx.subgraphUrl) throw new SafenetError(missingSubgraphError("mainnet").message)
   let url: URL
   try {
-    url = new URL(ctx.subgraphUrl || SUBGRAPH_ENDPOINTS.mainnet)
+    url = new URL(ctx.subgraphUrl)
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error()
   } catch {
     // Do not attach the parser error: it can carry the entire setting, including credentials.
@@ -108,20 +115,17 @@ export function subgraphUrl(ctx: Context): string {
  * reports the failed stage while retaining independently verified claim history.
  */
 export async function readRewardPeriods(ctx: Context, address: Address): Promise<RewardPeriods> {
-  const url = subgraphUrl(ctx)
-  const { head, data } = await withSubgraphFallback(url, async (endpoint) => {
-    const meta = await query<Meta>(ctx, endpoint, "{ _meta { block { number timestamp } } }")
-    const head = BigInt(meta._meta.block.number)
-    const at = `block: { number: ${head} }`
-    const data = await query<Periods>(ctx, endpoint, `{
-      network(id: "1", ${at}) { rewardPeriods }
-      rewardPeriods(first: ${PAGE}, orderBy: period, ${at}) { period root blockNumber timestamp transactionHash }
-      rewardClaims(first: ${PAGE}, where: { account: "${address.toLowerCase()}" }, orderBy: blockNumber, ${at}) {
-        blockNumber amount cumulativeAmount
-      }
-    }`)
-    return { head, data }
-  })
+  const endpoint = subgraphUrl(ctx)
+  const meta = await query<Meta>(ctx, endpoint, "{ _meta { block { number timestamp } } }")
+  const head = BigInt(meta._meta.block.number)
+  const at = `block: { number: ${head} }`
+  const data = await query<Periods>(ctx, endpoint, `{
+    network(id: "1", ${at}) { rewardPeriods }
+    rewardPeriods(first: ${PAGE}, orderBy: period, ${at}) { period root blockNumber timestamp transactionHash }
+    rewardClaims(first: ${PAGE}, where: { account: "${address.toLowerCase()}" }, orderBy: blockNumber, ${at}) {
+      blockNumber amount cumulativeAmount
+    }
+  }`)
   if (data.rewardPeriods.length >= PAGE || data.rewardClaims.length >= PAGE) {
     throw new Error(`the subgraph holds ${PAGE} or more rows for one query, and this reader does not page`)
   }

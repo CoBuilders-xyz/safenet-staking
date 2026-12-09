@@ -1,4 +1,4 @@
-import { GNOSIS_SNAPSHOT, GNOSIS_INDEXED_PROGRAMME, SEF_DATA, SUBGRAPH_ENDPOINTS, utcDayMs, AEGIS_START_DAY } from "@cobuilders/safenet-core"
+import { GNOSIS_SNAPSHOT, GNOSIS_INDEXED_PROGRAMME, NETWORK_GATEWAY_URLS, SEF_DATA, utcDayMs, AEGIS_START_DAY } from "@cobuilders/safenet-core"
 import type { Fetcher } from "../src/upstream.js"
 
 export const TARGET = GNOSIS_SNAPSHOT.participation[0]!.address
@@ -6,7 +6,8 @@ export const OTHER = GNOSIS_SNAPSHOT.participation[1]!.address
 export const NOW = utcDayMs(AEGIS_START_DAY) + 16 * 86400_000 + 12 * 3600_000
 export const HASH = `0x${"a".repeat(64)}`
 export const SHA = "b".repeat(40)
-export const ENV = { SUBGRAPH_URL_MAINNET: SUBGRAPH_ENDPOINTS.mainnet, SUBGRAPH_URL_GNOSIS: SUBGRAPH_ENDPOINTS.gnosis }
+export const GRAPH_API_KEY = "test-only-graph-key"
+export const ENV = { GRAPH_API_KEY }
 export const raw = { address: TARGET, label: "SEF Operator", commission: 0.05, is_active: false, participation_rate_14d: null }
 export const meta = { block: { number: 100, hash: HASH, timestamp: NOW / 1000 - 20 }, hasIndexingErrors: false }
 export interface FixtureOptions {
@@ -28,6 +29,9 @@ export function upstream(options: FixtureOptions = {}): Fetcher {
       return Response.json({ workflow_runs: !options.run || options.run === "none" ? [] : [options.run] })
     }
     if (url.includes(`/${SHA}/assets/`)) return Response.json(options.rows ?? [raw])
+    // The fake gateway answers only its keyless URLs, and only with the key in the header.
+    if (!Object.values(NETWORK_GATEWAY_URLS).includes(url)) throw new Error(`Unexpected fixture request: ${url}`)
+    if (new Headers(init?.headers).get("authorization") !== `Bearer ${GRAPH_API_KEY}`) return new Response("unauthorized", { status: 401 })
     const { query, variables } = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> }
     const data = options.graph?.(query, variables) ?? graphData(query)
     return Response.json({ data: { _meta: meta, ...data } })

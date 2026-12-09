@@ -160,6 +160,7 @@ async function readCli(allPeriods = [...periods].reverse(), allClaims = claims) 
       getBlock: async () => ({ timestamp: BigInt(timestamp) }),
       readContract: async ({ blockNumber }: { blockNumber: bigint }) => chain.cumulativeClaimed(blockNumber),
     } as unknown as Parameters<typeof readRewardPeriods>[0]["client"],
+    subgraphUrl: "https://subgraph.test/mainnet",
     fetch: async (_input, init) => {
       const { query } = JSON.parse(String(init?.body))
       return Response.json({ data: query.includes("_meta")

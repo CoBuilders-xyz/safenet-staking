@@ -1,7 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { run } from "./cli.js"
-import { subgraphEndpoints } from "@cobuilders/safenet-core"
 import { rewardsHistory } from "./lib/rewards.js"
 import { BLOCK, STAKER, fakeContext, fakeRuntime, type FakeOptions } from "./test-support.js"
 
@@ -250,49 +249,28 @@ test("GRAPH_API_KEY reaches the gateway without leaking into history output; URL
   }
 })
 
-test("CLI history recovers from gateway failure and reports unavailable if Studio also fails", async () => {
-  for (const bothFail of [false, true]) {
-    const rt = fakeRuntime({ env: { GRAPH_API_KEY: "test-only-private-marker" }, ...(bothFail ? { subgraph: "down" as const } : {}) })
-    const code = await run(["rewards", "history", STAKER, "--json"], rt)
-    assert.equal(code, 0)
-    const result = JSON.parse(rt.stdout())
-    if (bothFail) {
-      assert.equal(result.periods, null)
-      assert.match(result.periodsReason, /gateway and Studio fallback both failed/)
-    } else {
-      assert.equal(result.periods.allMatch, true)
-    }
-    assert.doesNotMatch(rt.stdout() + rt.stderr(), /test-only-private-marker/)
-  }
+test("a failed gateway leaves the periods unavailable, with no other provider and no key in the output", async () => {
+  const rt = fakeRuntime({ env: { GRAPH_API_KEY: "test-only-private-marker" }, subgraph: "down" })
+  assert.equal(await run(["rewards", "history", STAKER, "--json"], rt), 0)
+  const result = JSON.parse(rt.stdout())
+  assert.equal(result.periods, null)
+  assert.match(result.periodsReason, /the subgraph answered HTTP 502/)
+  assert.doesNotMatch(rt.stdout() + rt.stderr(), /test-only-private-marker|Studio/)
 })
 
+test("without GRAPH_API_KEY, a failed RPC scan still says which variables to set", async () => {
+  const rt = fakeRuntime({ env: {}, logsRefused: true })
+  assert.equal(await run(["rewards", "history", STAKER, "--json"], rt), 1)
+  assert.match(rt.stdout() + rt.stderr(), /No mainnet subgraph is configured: set GRAPH_API_KEY .* or SUBGRAPH_URL_MAINNET/)
+})
 
-test("period-query fallback reads Studio metadata and pins periods to Studio's own head", async () => {
-  const ctx = fakeContext()
-  const gateway = subgraphEndpoints({ graphApiKey: "synthetic-test-key" }).mainnet
-  const queries: { gateway: boolean; query: string }[] = []
-  const result = await rewardsHistory({
-    ...ctx,
-    subgraphUrl: gateway,
-    fetch: async (input, init) => {
-      const query = (JSON.parse(String(init?.body)) as { query: string }).query
-      const isGateway = String(input) === gateway
-      if (!query.includes("hasIndexingErrors")) queries.push({ gateway: isGateway, query })
-      if (isGateway) {
-        if (query.includes("_meta")) return Response.json({ data: { _meta: { block: { number: Number(BLOCK + 100n), timestamp: null } } } })
-        return new Response("unavailable", { status: 503 })
-      }
-      if (!query.includes("_meta")) {
-        assert.ok(query.includes(`block: { number: ${BLOCK} }`))
-        assert.ok(!query.includes(String(BLOCK + 100n)))
-      }
-      return ctx.fetch(input, init)
-    },
-  }, STAKER)
-  assert.deepEqual(queries.map(({ gateway, query }) => [gateway, query.includes("_meta")]),
-    [[true, true], [true, false], [false, true], [false, false]])
-  assert.equal(result.periods?.subgraph.block, BLOCK)
-  assert.equal(result.periods?.allMatch, true)
+test("without GRAPH_API_KEY or SUBGRAPH_URL_MAINNET, history says which to set and still reads the claims from the chain", async () => {
+  const rt = fakeRuntime({ env: {} })
+  assert.equal(await run(["rewards", "history", STAKER, "--json"], rt), 0)
+  const result = JSON.parse(rt.stdout())
+  assert.equal(result.periods, null)
+  assert.match(result.periodsReason, /No mainnet subgraph is configured: set GRAPH_API_KEY .* or SUBGRAPH_URL_MAINNET/)
+  assert.ok(result.claims.length > 0)
 })
 
 test("successful subgraph queries plus denied historical state identify the RPC stage in CLI JSON and text", async () => {
