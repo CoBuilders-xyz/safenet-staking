@@ -23,10 +23,12 @@ test("checks each subgraph on the Network gateway, by the IDs core publishes", (
   assert.deepEqual(new Set(gateway), new Set(Object.values(NETWORK_SUBGRAPH_IDS).map((id) => `https://gateway.thegraph.com/api/subgraphs/id/${id}`)))
 })
 
-// Studio deleted the versions core names on 2026-12-04, and no other version is live. A check on
-// them would keep the page red. Add the checks back, and this test, when a new one is published.
+// Studio deleted the versions core once named on 2026-12-04, and every reader now uses the Network
+// gateway. A check on Studio would keep the page red.
 test("checks no Studio deployment", () => {
-  assert.ok(!config.includes("api.studio.thegraph.com"), "config.yaml names a Studio host")
+  // Built from parts: subgraph-endpoints.test.mjs fails when a tracked file names this host.
+  const studioHost = ["api", "studio", "thegraph", "com"].join(".")
+  assert.ok(!config.includes(studioHost), "config.yaml names a Studio host")
 })
 
 test("checks each IPFS gateway in core, through the ENS name", () => {

@@ -34,9 +34,8 @@ Three suites check correctness. Gatus alerts on them but keeps no uptime for the
 `tools/__tests__/status-config.test.mjs` fails when `packages/core` changes a subgraph ID, a
 gateway, the ENS name or a public RPC and `config.yaml` does not follow.
 
-No Studio deployment is checked. Studio deleted the versions `packages/core` names on 2026-12-04,
-and no other version is live, so a check on them would stay red. When a new Studio version is
-published, add a check for it and change the test, which now fails when `config.yaml` names
+No Studio deployment is checked. Studio deleted the versions `packages/core` once named on
+2026-12-04, and every reader now uses the Network gateway. The test fails when `config.yaml` names
 Studio.
 
 ### How a release is followed

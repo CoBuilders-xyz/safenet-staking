@@ -211,8 +211,8 @@ endpoints:
   # Indexing: each subgraph on the Network gateway, the production read path. The key goes in a
   # header, never the URL, so neither the page nor an alert payload carries it. The gateway
   # answers 200 with "errors" when it cannot serve, so the conditions read the body.
-  # No Studio deployment is checked: Studio deleted the versions packages/core names on
-  # 2026-12-04, and no other version is live. Add the checks back when a new one is published.
+  # No Studio deployment is checked: Studio deleted the versions packages/core once named on
+  # 2026-12-04, and every reader now uses the Network gateway.
   - name: Mainnet subgraph (Network)
     group: Indexing
     url: https://gateway.thegraph.com/api/subgraphs/id/K1gHS5P5vZU3LApqchuuQxkmZGDDAUavkQUdGDV7Vxs
