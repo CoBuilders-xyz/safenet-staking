@@ -3,7 +3,7 @@
 The public status page of Safenet staking, at `status.safenet.cobuilders.xyz` once deployed. It is
 [Gatus](https://github.com/TwiN/gatus) v5.38.0, pinned by digest in the `Dockerfile`, with
 `config.yaml` from this directory. It checks each production service every one to five minutes,
-keeps the uptime, alerts Slack and Friday, and serves the page and a public API.
+keeps the uptime, alerts Slack and the on-call webhook, and serves the page and a public API.
 
 The Availability workflow (`.github/workflows/availability.yml`) still runs every six hours. It
 does what Gatus cannot: it fetches the entry script that the index names, and it reads the CID
@@ -58,7 +58,7 @@ Nothing changes here after a release. No CID is configured:
   When that RPC is down, the freshness suite fails at its first step and sends no alert.
 - A gateway check proves that the gateway resolves the ENS name and serves the release. A gateway
   that serves CIDs but cannot resolve ENS names fails it.
-- The Friday payload carries no error text. Gatus escapes almost nothing it substitutes, so an
+- The webhook payload carries no error text. Gatus escapes almost nothing it substitutes, so an
   error message could make the JSON invalid and lose the alert. The page shows the errors.
 - When an alert cannot be delivered, Gatus logs the Go error, which names the URL it posted to.
   For Slack, that URL is the webhook and its credential. Treat the Railway logs as secret, and
@@ -69,14 +69,15 @@ Nothing changes here after a release. No CID is configured:
 
 | Severity | Where | After | Meaning |
 |---|---|---|---|
-| P1 | Slack and Friday | 3 failures in a row (2 for API health) | users cannot reach the web app, the API or alerts |
-| P2 | Friday | 3 failures in a row (1 for npm) | a supporting service is down: an IPFS gateway, a subgraph, an npm package |
-| warning | Friday | 4 failures in a row | Orbitor's gateway, which answers 504 now and then |
+| P1 | Slack and the on-call webhook | 3 failures in a row (2 for API health) | users cannot reach the web app, the API or alerts |
+| P2 | On-call webhook | 3 failures in a row (1 for npm) | a supporting service is down: an IPFS gateway, a subgraph, an npm package |
+| warning | On-call webhook | 4 failures in a row | Orbitor's gateway, which answers 504 now and then |
 
 Each alert also goes out when the check recovers, after 2 successes in a row. Gatus waits for the
 threshold before it alerts, but the page and the uptime count every failed check.
 
-Friday receives one JSON object per alert, with the header `Authorization: Bearer <FRIDAY_WEBHOOK_KEY>`:
+The on-call webhook receives one JSON object per alert, with the header
+`Authorization: Bearer <ALERT_WEBHOOK_KEY>`:
 
 ```json
 {"source":"safenet-status","severity":"P1","status":"triggered","group":"Web","name":"Web app (safenet.cobuilders.xyz)","url":"https://safenet.cobuilders.xyz/","description":"P1: users cannot reach this service"}
@@ -92,17 +93,17 @@ Set these on the Railway service. Never write a value in this repository.
 |---|---|---|
 | `GRAPH_API_KEY` | yes | The Graph gateway key for the subgraph checks. Gatus sends it in a header, never in a URL, so the page and the alerts do not show it |
 | `SLACK_WEBHOOK_URL` | in production | A Slack incoming webhook, for P1 alerts. Staging runs without it |
-| `FRIDAY_WEBHOOK_URL` | yes | Friday's webhook, for every alert |
-| `FRIDAY_WEBHOOK_KEY` | yes | The bearer token Friday expects |
+| `ALERT_WEBHOOK_URL` | yes | The on-call webhook, for every alert |
+| `ALERT_WEBHOOK_KEY` | yes | The bearer token the on-call webhook expects |
 | `GATUS_SQLITE_PATH` | no | The SQLite file. Default `/data/gatus.db`, on the volume |
 | `PORT` | no | Railway sets it. Default 8080 |
 
-Without a Slack or Friday URL, Gatus starts and ignores that provider: it logs
+Without a Slack or on-call webhook URL, Gatus starts and ignores that provider: it logs
 `ignoredProviders=[...]` and sends nothing there. A staging service can therefore run with no
-Slack webhook. Without `FRIDAY_WEBHOOK_KEY`, Gatus still posts to Friday, with an empty bearer
-token; set the key so that Friday accepts the alerts. Without `GRAPH_API_KEY`, the Network checks
-and the freshness suites fail. `check-config.sh` starts Gatus with every variable, then without
-Slack and the Friday key.
+Slack webhook. Without `ALERT_WEBHOOK_KEY`, Gatus still posts to the on-call webhook, with an
+empty bearer token; set the key so that the webhook accepts the alerts. Without `GRAPH_API_KEY`,
+the Network checks and the freshness suites fail. `check-config.sh` starts Gatus with every
+variable, then without Slack and the webhook key.
 
 ## Deploy on Railway
 

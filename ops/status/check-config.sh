@@ -3,8 +3,8 @@
 # loads the configuration and the alert providers. Needs Docker and no secret: the values below
 # are made up, and the checks they feed fail, which is not what this tests.
 #
-# Two runs: every variable set, then without SLACK_WEBHOOK_URL and FRIDAY_WEBHOOK_KEY, as on
-# staging. Gatus must start in both, and keep the Friday provider in the second.
+# Two runs: every variable set, then without SLACK_WEBHOOK_URL and ALERT_WEBHOOK_KEY, as on
+# staging. Gatus must start in both, and keep the custom provider in the second.
 #
 #   bash ops/status/check-config.sh
 set -euo pipefail
@@ -66,12 +66,12 @@ docker build --quiet --tag "$image" "$here" >/dev/null
 
 run "with every variable" "slack custom" \
   --env SLACK_WEBHOOK_URL=https://hooks.slack.invalid/services/T0/B0/synthetic \
-  --env FRIDAY_WEBHOOK_URL=https://friday.invalid/hooks/status \
-  --env FRIDAY_WEBHOOK_KEY=synthetic-key \
+  --env ALERT_WEBHOOK_URL=https://alerts.invalid/hooks/status \
+  --env ALERT_WEBHOOK_KEY=synthetic-key \
   --env GRAPH_API_KEY=synthetic-key
 
-run "without Slack and the Friday key" "custom" \
-  --env FRIDAY_WEBHOOK_URL=https://friday.invalid/hooks/status \
+run "without Slack and the webhook key" "custom" \
+  --env ALERT_WEBHOOK_URL=https://alerts.invalid/hooks/status \
   --env GRAPH_API_KEY=synthetic-key
 
 echo "ops/status/config.yaml: valid."

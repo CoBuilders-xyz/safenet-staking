@@ -44,8 +44,8 @@ test("reads finalized blocks from the first public RPC of each chain in core", (
 
 test("carries no secret, only the names Gatus expands", () => {
   const names = new Set([...config.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1]))
-  assert.deepEqual(names, new Set(["GATUS_SQLITE_PATH", "PORT", "SLACK_WEBHOOK_URL", "FRIDAY_WEBHOOK_URL", "FRIDAY_WEBHOOK_KEY", "GRAPH_API_KEY"]))
+  assert.deepEqual(names, new Set(["GATUS_SQLITE_PATH", "PORT", "SLACK_WEBHOOK_URL", "ALERT_WEBHOOK_URL", "ALERT_WEBHOOK_KEY", "GRAPH_API_KEY"]))
   // The gateway key travels in a header: a check's URL is shown on the page and sent in alert
-  // payloads. Only the Friday webhook, which is no check, is a URL from the environment.
-  assert.deepEqual(urls.filter((u) => u.includes("$")), ["${FRIDAY_WEBHOOK_URL}"])
+  // payloads. Only the on-call webhook, which is no check, is a URL from the environment.
+  assert.deepEqual(urls.filter((u) => u.includes("$")), ["${ALERT_WEBHOOK_URL}"])
 })

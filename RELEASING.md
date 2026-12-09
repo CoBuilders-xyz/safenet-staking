@@ -158,7 +158,7 @@ These still run by hand, from `main`, until each has its own release workflow:
 | Availability | `availability.yml`, every six hours and on demand | Vercel answers with the title and its entry script; the ENS name serves the same `index.html` and names its CID; each gateway serves that CID; the API and the alerts Worker report healthy |
 | Release smoke | `release.yml`, on the new CID | What a visitor without a wallet sees, before the ENS name or Vercel moves |
 | Production smoke | `nightly.yml` | The same suite on the Vercel production domain |
-| Status page | Gatus, `ops/status/`, every one to five minutes | Each production service, with its uptime; alerts to Slack and Friday |
+| Status page | Gatus, `ops/status/`, every one to five minutes | Each production service, with its uptime; alerts to Slack and the on-call webhook |
 
 A failed scheduled check opens an issue labelled `ci-red`, or comments on the open one. Close it
 when the cause is fixed.

@@ -8,7 +8,7 @@
 # Worker URLs are the repository variables VITE_VALIDATOR_INFO_URL and VITE_ALERTS_API_URL, by hand:
 # change them here when the Workers move.
 #
-# Severity, in the alert description and the Friday payload:
+# Severity, in the alert description and the webhook payload:
 #   P1  a way in for users is down: the web app on either origin, the API, the alerts Worker.
 #   P2  a supporting service is down: an IPFS gateway, a subgraph, an npm package.
 # Orbitor alone is "warning": it answers 504 now and then while every other path works.
@@ -36,14 +36,14 @@ alerting:
   # An incoming webhook. The P2 and warning alerts below do not use it.
   slack:
     webhook-url: ${SLACK_WEBHOOK_URL}
-  # Friday's webhook: one JSON object per alert. Only values from this file go into it: Gatus
+  # The on-call webhook: one JSON object per alert. Only values from this file go into it: Gatus
   # escapes nothing else it substitutes, and an error message could make the JSON invalid.
   custom:
-    url: ${FRIDAY_WEBHOOK_URL}
+    url: ${ALERT_WEBHOOK_URL}
     method: POST
     headers:
       Content-Type: application/json
-      Authorization: Bearer ${FRIDAY_WEBHOOK_KEY}
+      Authorization: Bearer ${ALERT_WEBHOOK_KEY}
     placeholders:
       ALERT_TRIGGERED_OR_RESOLVED:
         TRIGGERED: triggered
