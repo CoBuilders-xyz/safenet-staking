@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@cobuilders/safenet-core": "workspace:*",
-    "hono": "4.13.14",
+    "hono": "4.13.23",
     "viem": "2.46.2"
   },
   "devDependencies": {
