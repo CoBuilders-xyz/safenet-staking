@@ -106,17 +106,34 @@ variable, then without Slack and the webhook key.
 
 ## Deploy on Railway
 
-1. Create a service from this repository. Set its root directory to `ops/status`, and its config
-   file path to `/ops/status/railway.toml`: Railway does not look for the config file in the root
-   directory. It then builds the `Dockerfile` and uses `/health` as the health check.
-2. Add a volume and mount it at `/data`. Without it, a redeploy deletes the uptime history.
-3. Set the variables in [Environment](#environment).
-4. Deploy.
+Railway's settings for the service are in `.railway/railway.ts`: the health check on `/health`,
+and the volume `gatus-volume` at `/data`, 50 GB as on staging. Railway does not read that file on
+a deploy, and a new service cannot use a `railway.toml`. The Railway CLI compares the file with
+the linked project and applies the difference. The file imports `railway/iac`, which
+`pnpm install` at the repository root provides. Use a CLI that has `railway config`; 5.71.0 was
+used here. A Hobby workspace allows 5 GB of volume, so the workspace must be Pro or above.
+
+1. Create a project with a service named `gatus` from this repository, and set the service's root
+   directory to `ops/status`. Railway builds the `Dockerfile` it finds there.
+2. Set the variables in [Environment](#environment). The apply in step 4 deploys, and Gatus
+   checks at start-up: without `GRAPH_API_KEY`, it records failures of the subgraph checks.
+3. In `ops/status`, run `railway link` and choose that project, then `railway config plan`. Read
+   the plan: it must set or keep the health check, and add or keep the volume. Stop if it marks
+   any change as destructive. Without the volume, a redeploy deletes the uptime history.
+4. Run `railway config apply`. Railway redeploys the service. From then on, a deployment goes live
+   only once Gatus answers `/health`, and one that does not answer within 60 seconds fails.
+   Railway stops the running deployment first, because two cannot mount the volume, so every
+   deploy has a short gap.
 5. Under Networking, add the custom domain `status.safenet.cobuilders.xyz`. Railway shows a
    CNAME target. At GoDaddy, in the DNS of `cobuilders.xyz`, add a CNAME record with the name
    `status.safenet` and that target. Railway issues the certificate once the record resolves.
 6. Set the repository variable `STATUS_URL` to `https://status.safenet.cobuilders.xyz`, for the
    weekly export.
+
+After a change to `.railway/railway.ts`, run the plan and the apply again, on staging first, and
+stop if the plan marks any change as destructive. On 2026-12-14 the staging project, whose
+service and volume existed already, took the health check from this file, and the plan after it
+showed no difference. A project with no volume has not been tried.
 
 To check a change before it merges, run `bash ops/status/check-config.sh`. It needs Docker and no
 secret. CI runs it as the `status-config` job of `ci.yml`.
