@@ -14,7 +14,7 @@ export default defineRailway(() => {
   // can grow a volume and cannot make one smaller: on a project whose volume is larger, the plan
   // marks the size as destructive, and it must not be applied. README.md has the growth measured
   // on staging.
-  const data = volume("gatus-volume", { region: "us-east4-eqdc4a", sizeMB: 1000 })
+  const data = volume("gatus-volume", { region: "us-east4-eqdc4a", sizeMB: 5000 })
   const gatus = service("gatus", {
     // The path is stated with the builder: on staging, Railway kept the builder only then.
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },

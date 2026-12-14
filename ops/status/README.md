@@ -2,8 +2,9 @@
 
 The public status page of Safenet staking, at `status.safenet.cobuilders.xyz` once deployed. It is
 [Gatus](https://github.com/TwiN/gatus) v5.38.0, pinned by digest in the `Dockerfile`, with
-`config.yaml` from this directory. It checks each production service every one to five minutes,
-keeps the uptime, alerts Slack and the on-call webhook, and serves the page and a public API.
+`config.yaml` from this directory. It checks each production service, most every one to five
+minutes, keeps the uptime, alerts Slack and the on-call webhook, and serves the page and a public
+API.
 
 The Availability workflow (`.github/workflows/availability.yml`) still runs every six hours. It
 does what Gatus cannot: it fetches the entry script that the index names, and it reads the CID
@@ -22,6 +23,7 @@ from a response header.
 | API | API validators | 2 min | `/v1/validators` answers 200 with a JSON array whose first element has an `address` | P1 |
 | Alerts | Alerts health | 2 min | `/health` answers 200 with `"healthy": true` | P1 |
 | Indexing | Mainnet subgraph (Network), Gnosis subgraph (Network) | 5 min | the Network gateway answers `_meta` with a block and `hasIndexingErrors: false` | P2 |
+| Monitoring | Status page disk | 10 min | `df` gives a share for the volume that holds the status page's own data, and it is under 80 % | warning |
 
 Three suites check correctness. Gatus alerts on them but keeps no uptime for them:
 
@@ -63,6 +65,10 @@ Nothing changes here after a release. No CID is configured:
   For Slack, that URL is the webhook and its credential. Treat the Railway logs as secret, and
   rotate the Slack webhook if they leak.
 - Every check runs from Railway. A network outage there counts as downtime of every service.
+- Gatus cannot read a disk. So `start.sh` also runs a small web server on the loopback interface
+  of the container, and `disk-usage.sh` answers the share of `/data` in use, from `df`. Gatus's
+  image holds only its binary, so the `Dockerfile` adds busybox for the shell, `df` and the
+  server. The check is on the public page, as every Gatus check is.
 
 ## Alerts
 
@@ -71,6 +77,7 @@ Nothing changes here after a release. No CID is configured:
 | P1 | Slack and the on-call webhook | 3 failures in a row (2 for API health) | users cannot reach the web app, the API or alerts |
 | P2 | On-call webhook | 3 failures in a row (1 for npm) | a supporting service is down: an IPFS gateway, a subgraph, an npm package |
 | warning | On-call webhook | 4 failures in a row | Orbitor's gateway, which answers 504 now and then |
+| warning | On-call webhook | 2 failures in a row, 10 minutes apart | the status page's volume is 80 % full or more, or its usage cannot be read |
 
 Each alert also goes out when the check recovers, after 2 successes in a row. Gatus waits for the
 threshold before it alerts, but the page and the uptime count every failed check.
@@ -107,7 +114,7 @@ variable, then without Slack and the webhook key.
 ## Deploy on Railway
 
 Railway's settings for the service are in `.railway/railway.ts`: the Dockerfile build, the health
-check on `/health`, and the volume `gatus-volume` at `/data`, 1 GB. Railway does not read that
+check on `/health`, and the volume `gatus-volume` at `/data`, 5 GB. Railway does not read that
 file on a deploy, and a new service cannot use a `railway.toml`. The Railway CLI compares the
 file with the linked project and applies the difference. The file imports `railway/iac`, which
 `pnpm install` at the repository root provides. Use a CLI that has `railway config`; 5.71.0 was
@@ -134,14 +141,11 @@ After a change to `.railway/railway.ts`, run the plan and the apply again, and s
 marks any change as destructive. On 2026-12-14 the staging project, whose service and volume
 existed already, took the builder and the health check from this file. Its volume is 50 GB,
 Railway's default there, and Railway cannot make a volume smaller. So on staging the plan marks
-the size, 50000 to 1000 MB, as destructive: do not apply the file there while that volume
-exists. The file requests a 1 GB volume. Creating a volume with this setting has not been tried.
+the size, 50000 to 5000 MB, as destructive: do not apply the file there while that volume
+exists. The file requests a 5 GB volume. Creating a volume with this setting has not been tried.
 
-Watch the volume's usage. On staging's 50 GB volume, Railway's disk metric grew by about 25 MB a
-day from 2026-12-09 to 2026-12-14, at a steady rate. Gatus keeps a fixed number of results and
-events per check, but that alone does not say when the growth stops, and how long a 1 GB volume
-lasts is not known. To grow the volume, raise `sizeMB` above the live size, run the plan, and
-apply only if it marks no change as destructive.
+To grow a volume, raise `sizeMB` above the live size, run the plan, and apply only if it marks no
+change as destructive. [Disk](#disk) says what the volume holds.
 
 To check a change before it merges, run `bash ops/status/check-config.sh`. It needs Docker and no
 secret. CI runs it as the `status-config` job of `ci.yml`.
@@ -162,10 +166,41 @@ announcements:
 
 Gatus v5.38.0 keeps, per check (`storage/store/sql/sql.go`):
 
-- uptime by hour, merged into days after 48 hours. Gatus deletes entries older than 30 days
-  once the oldest is over 32 days old. So the page and the API show 30 days at most;
+- uptime by the hour. Gatus can merge older hourly entries into daily entries, and deletes
+  entries after about 30 days. So the page and the API show 30 days at most;
 - the last 1,500 results (`maximum-number-of-results`), about a day for a check every minute;
 - the last 1,000 changes of state (`maximum-number-of-events`), with no age limit.
+
+Those two keys, under `storage` in `config.yaml`, are the only retention settings Gatus has; its
+defaults are 100 and 50. The uptime periods are constants in its source.
+
+### Disk
+
+Gatus deletes a check's oldest rows once it is more than 10 over a limit, so the number of rows
+has a ceiling. Measured on staging on 2026-12-14, six days after the first deploy, from inside
+the container:
+
+- `gatus.db` 7.9 MB, `gatus.db-wal` 4.2 MB and `gatus.db-shm` 32 KB: 12 MB of files. The WAL was
+  at 1,000 pages, where SQLite checkpoints by default;
+- `df`: 13.6 MiB used of 45.5 GiB;
+- the filesystem had written 2.0 GiB since it was made;
+- Railway's disk metric for the same volume: 943 MB. It read 778 MB in the volume's first hour,
+  and has grown by about 26 MB a day since.
+
+So Railway's metric does not measure the files, and what it counts was not found out. These are
+inferences, not verified:
+
+- The 778 MB matches the inode tables of this filesystem, 3,055,616 inodes of 256 bytes, which
+  ext4 writes when a volume is new. `df` shows 1.0 GiB less than the volume's 50,000 MB, which
+  fits those tables and a 256 MiB journal.
+- The growth may be that journal, written through once. If so, the metric levels off near
+  1.05 GB on this volume. If it still grows after 2026-12-20, the cause is something else.
+- The files are expected to stay small for a year, because the limits cap the rows. Six days
+  were measured, not a year.
+
+The check "Status page disk" reads `df`, the files' view, and warns at 80 %. It does not read
+Railway's metric, and what happens to writes when that metric reaches the volume's size is not
+known. Look at the metric in Railway after a month of production.
 
 Gatus alone cannot show 12 months. `.github/workflows/uptime-export.yml` runs every Monday and on
 demand. It reads the public API at `STATUS_URL` and writes a JSON and a Markdown report as an
@@ -178,6 +213,9 @@ artifact. Per check, the report has:
   Gatus records no change while it is down itself, so a check keeps its last state through an
   outage of the status page;
 - each period of downtime in the last 8 days.
+
+The report flags every row below 95 %, the row "Monitoring / Status page disk" included. That
+row is the status page's own disk, not a service: the target does not apply to it.
 
 The 8-day window overlaps the run before by one day, so a run up to a day late loses nothing.
 After a missed run, the list of downtime has a gap; the two month windows still cover it.

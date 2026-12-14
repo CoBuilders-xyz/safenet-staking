@@ -1,6 +1,7 @@
 // ops/status/config.yaml names values that packages/core owns. YAML cannot import them, so this
 // fails when core moves one and the status page still checks the old: a subgraph ID, a gateway,
-// the ENS name, a public RPC. ci.yml's status-config job proves Gatus accepts the file.
+// the ENS name, a public RPC. It also holds the retention limits and the disk check to the files
+// beside the configuration. ci.yml's status-config job proves Gatus accepts the file.
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -12,7 +13,8 @@ import {
   WEB_ENS_NAME,
 } from "../../packages/core/src/index.ts"
 
-const config = readFileSync(resolve(import.meta.dirname, "../../ops/status/config.yaml"), "utf8")
+const status = (file) => readFileSync(resolve(import.meta.dirname, "../../ops/status", file), "utf8")
+const config = status("config.yaml")
 const urls = [...config.matchAll(/^\s*url: (\S+)$/gm)].map((m) => m[1])
 
 test("checks each subgraph on the Network gateway, by the IDs core publishes", () => {
@@ -50,4 +52,24 @@ test("carries no secret, only the names Gatus expands", () => {
   // The gateway key travels in a header: a check's URL is shown on the page and sent in alert
   // payloads. Only the on-call webhook, which is no check, is a URL from the environment.
   assert.deepEqual(urls.filter((u) => u.includes("$")), ["${ALERT_WEBHOOK_URL}"])
+})
+
+// Gatus's defaults are 100 results and 50 events. The weekly export computes downtime from the
+// events and the page shows the results, so a missing key would shorten both without an error.
+test("sets both retention limits Gatus has, above its defaults", () => {
+  const limit = (key) => Number(config.match(new RegExp(`^ {2}${key}: (\\d+)$`, "m"))?.[1])
+  assert.ok(limit("maximum-number-of-results") > 100)
+  assert.ok(limit("maximum-number-of-events") > 50)
+})
+
+// The disk check spans four files: Gatus reads a URL that start.sh serves, from a script the
+// Dockerfile installs under the name in that URL.
+test("reads the disk usage where the image serves it, and warns at 80 %", () => {
+  const [, address, name] = config.match(/^\s*url: http:\/\/(127\.0\.0\.1:\d+)\/cgi-bin\/(\S+)$/m) ?? []
+  assert.ok(address, "config.yaml has no loopback check")
+  assert.ok(status("start.sh").includes(`/busybox httpd -p ${address} `), "start.sh serves another address")
+  assert.ok(status("Dockerfile").includes(`disk-usage.sh /www/cgi-bin/${name}\n`), "the Dockerfile installs another name")
+  assert.ok(status("disk-usage.sh").includes('\\"used_percent\\":%d'), "disk-usage.sh answers no used_percent")
+  // Gatus reads a number it cannot find as 0, and 0 is under 80: has() must come with the limit.
+  assert.match(config, /^ {6}- "has\(\[BODY\]\.used_percent\) == true"\n {6}- "\[BODY\]\.used_percent < 80"$/m)
 })

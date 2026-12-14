@@ -12,16 +12,21 @@
 #   P1  a way in for users is down: the web app on either origin, the API, the alerts Worker.
 #   P2  a supporting service is down: an IPFS gateway, a subgraph, an npm package.
 # Orbitor alone is "warning": it answers 504 now and then while every other path works.
+# The status page's own disk is "warning" too: nothing is down yet.
 
 storage:
   type: sqlite
   # A file on the Railway volume, so uptime survives a redeploy. The Dockerfile sets the default.
   path: ${GATUS_SQLITE_PATH}
+  # Retention. These two keys are all Gatus v5.38.0 lets a configuration set; its defaults are
+  # 100 and 50. Gatus deletes a check's oldest rows once it is more than 10 over a limit. With
+  # these limits the SQLite file held 8 MB on staging after six days (README.md).
   # Raw results per check, for the page and the weekly export: about a day at one a minute.
-  # Uptime is kept apart, hourly then daily, for about 30 days whatever this says.
   maximum-number-of-results: 1500
   # State changes per check. The weekly export computes downtime from them.
   maximum-number-of-events: 1000
+  # Uptime has no key. Gatus keeps it by the hour, can merge older hourly entries into daily
+  # entries, and keeps about 30 days: constants in its source (storage/store/sql/sql.go).
 
 web:
   port: ${PORT}
@@ -107,6 +112,18 @@ x-alerts-npm: &alerts-npm
     success-threshold: 1
     send-on-resolved: true
     description: "P2: a published package is not on the npm registry"
+
+# The status page's own volume. It alerts on the second failure in a row, ten minutes after the
+# first.
+x-alerts-disk: &alerts-disk
+  - type: custom
+    failure-threshold: 2
+    success-threshold: 2
+    send-on-resolved: true
+    description: "warning: the status page's volume is 80 % full or more, or its usage cannot be read"
+    provider-override:
+      body: |
+        {"source":"safenet-status","severity":"warning","status":"[ALERT_TRIGGERED_OR_RESOLVED]","group":"[ENDPOINT_GROUP]","name":"[ENDPOINT_NAME]","url":"[ENDPOINT_URL]","description":"[ALERT_DESCRIPTION]"}
 
 endpoints:
   # Web: the interface, on both origins a release moves. A page that names its title and an
@@ -248,6 +265,20 @@ endpoints:
       - "[BODY].data._meta.hasIndexingErrors == false"
       - "[BODY].data._meta.block.number > 0"
     alerts: *alerts-p2
+
+  # Monitoring: the volume that holds Gatus's SQLite file. When it is full, Gatus cannot record a
+  # result. disk-usage.sh answers the share of /data in use, from df, on the loopback interface
+  # of this container (Dockerfile, start.sh). Gatus cannot compute a share, so the script does.
+  # Gatus reads a number it cannot find as 0, which is under 80: has() is what fails then.
+  - name: Status page disk
+    group: Monitoring
+    url: http://127.0.0.1:9180/cgi-bin/disk-usage
+    interval: 10m
+    conditions:
+      - "[STATUS] == 200"
+      - "has([BODY].used_percent) == true"
+      - "[BODY].used_percent < 80"
+    alerts: *alerts-disk
 
 # Suites run their steps in order and pass values between them. Gatus records their results and
 # alerts on them, but keeps no uptime for them: they check correctness, the endpoints above

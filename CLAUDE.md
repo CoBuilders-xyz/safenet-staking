@@ -189,8 +189,8 @@ on a pull request that changes the check; it writes the table to the job summary
 second badge in `README.md`. It reads the CID for the gateways from what the ENS name serves, so a
 release changes nothing in the repository.
 The public status page is Gatus, configured in `ops/status/` and deployed on Railway by hand.
-`status-config` in `ci.yml` starts the pinned Gatus image on that configuration with synthetic
-secrets, so a configuration Gatus refuses cannot merge. `uptime-export.yml` runs weekly and on
+`status-config` in `ci.yml` starts the status page's image on that configuration with synthetic
+secrets, so a configuration Gatus refuses, or a disk check that reads nothing, cannot merge. `uptime-export.yml` runs weekly and on
 demand: it reads the status page's API at the repository variable `STATUS_URL` and keeps the report
 as a 90-day artifact. Gatus keeps about 30 days of uptime, so the exports are the long-term record.
 

@@ -134,7 +134,8 @@ jobs:
 
   # The status page's Gatus configuration: the pinned image starts on it, with made-up secrets,
   # and loads both alert providers, then starts without Slack and the webhook key, as on staging.
-  # Gatus exits on a configuration it refuses. No secret needed.
+  # Gatus exits on a configuration it refuses. Its disk check must read a share, and must fail
+  # without a volume. No secret needed.
   status-config:
     name: status-config
     runs-on: ubuntu-24.04

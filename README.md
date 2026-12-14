@@ -151,8 +151,8 @@ eth.limo's `x-ipfs-roots` header. It also checks that the ENS name and Vercel se
 `index.html`. A release therefore needs no record in the repository. To find an earlier
 release's CID, rebuild its tag as [`VERIFY.md`](VERIFY.md) shows: the same commit gives the same CID.
 
-The public status page runs Gatus, one check every one to five minutes for each production
-service. [`ops/status/README.md`](ops/status/README.md) lists the checks and the deploy, and
+The public status page runs Gatus, with at least one check for each production service, most
+every one to five minutes. [`ops/status/README.md`](ops/status/README.md) lists the checks and the deploy, and
 explains the weekly uptime export.
 
 
