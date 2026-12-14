@@ -6,6 +6,12 @@ The public status page of Safenet staking, at `status.safenet.cobuilders.xyz` on
 minutes, keeps the uptime, alerts Slack and the on-call webhook, and serves the page and a public
 API.
 
+The header shows the web app's icon and links to the app. `config.yaml` carries the icon as a
+data URI, a copy of `apps/web/public/apple-touch-icon.png`, so the page shows it while the web
+app is down. `tools/__tests__/status-config.test.mjs` holds the copy to the file. The browser
+tab's icons are the web app's own files, by URL. Gatus takes a URL or a path there and writes it
+into an `href`, where its template replaces a data URI with a placeholder.
+
 The Availability workflow (`.github/workflows/availability.yml`) still runs every six hours. It
 does what Gatus cannot: it fetches the entry script that the index names, and it reads the CID
 from a response header.
@@ -113,15 +119,21 @@ variable, then without Slack and the webhook key.
 
 ## Deploy on Railway
 
-Railway's settings for the service are in `.railway/railway.ts`: the Dockerfile build, the health
-check on `/health`, and the volume `gatus-volume` at `/data`, 5 GB. Railway does not read that
-file on a deploy, and a new service cannot use a `railway.toml`. The Railway CLI compares the
-file with the linked project and applies the difference. The file imports `railway/iac`, which
-`pnpm install` at the repository root provides. Use a CLI that has `railway config`; 5.71.0 was
-used here.
+Railway's settings for the service are in `.railway/railway.ts`: the repository, the branch `main`
+and the root directory `ops/status` it deploys from, the Dockerfile build, the health check on
+`/health`, and the volume `gatus-volume` at `/data`, 5 GB. It also sets a watch path: once
+applied, Railway deploys on a push only when the push changes a file under `ops/status`. Railway
+does not read that file on a deploy, and a new service cannot use a `railway.toml`. The Railway
+CLI compares the file with the linked project and applies the difference. The file imports
+`railway/iac`, which `pnpm install` at the repository root provides. Use a CLI that has
+`railway config`; 5.71.0 was used here.
 
-1. Create a project with a service named `gatus` from this repository, and set the service's root
-   directory to `ops/status`. Railway builds the `Dockerfile` it finds there.
+1. Create a project with a service named `gatus`, connect the service to this repository on the
+   branch `main`, and set its root directory to `/ops/status`. Railway builds the `Dockerfile` it
+   finds there. Railway deploys on a push only when a member of the project has a GitHub account
+   with access to the repository. The file names the same repository, branch and root
+   directory, so the plan keeps them; whether an apply can make the connection by itself has
+   not been tried.
 2. Set the variables in [Environment](#environment). The apply in step 4 deploys, and Gatus
    checks at start-up: without `GRAPH_API_KEY`, it records failures of the subgraph checks.
 3. In `ops/status`, run `railway link` and choose that project, then `railway config plan`. Read
@@ -138,11 +150,18 @@ used here.
    weekly export.
 
 After a change to `.railway/railway.ts`, run the plan and the apply again, and stop if the plan
-marks any change as destructive. On 2026-12-14 the staging project, whose service and volume
-existed already, took the builder and the health check from this file. Its volume is 50 GB,
-Railway's default there, and Railway cannot make a volume smaller. So on staging the plan marks
-the size, 50000 to 5000 MB, as destructive: do not apply the file there while that volume
-exists. The file requests a 5 GB volume. Creating a volume with this setting has not been tried.
+marks any change as destructive.
+
+Production is the project `safenet-status`, made on 2026-12-14. The apply of that day created
+its 5 GB volume and set the builder and the health check, and the service was then connected to
+the repository by hand. On 2026-12-14 the plan there, with the file as it is now, showed one
+change, the watch path. Until an apply sets it, every push to `main` deploys the page, with the
+short gap of step 4. So does the merge of a change to this directory, watch path or not.
+
+Staging is the project `safenet-status-staging`. It is deployed with `railway up` from a
+checkout and has no repository, and its volume is 50 GB, Railway's default there. Railway cannot
+make a volume smaller. So on staging the plan shows the repository as a change and marks the
+size, 50000 to 5000 MB, as destructive: do not apply the file there.
 
 To grow a volume, raise `sizeMB` above the live size, run the plan, and apply only if it marks no
 change as destructive. [Disk](#disk) says what the volume holds.

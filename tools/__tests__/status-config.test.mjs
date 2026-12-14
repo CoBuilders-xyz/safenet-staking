@@ -4,7 +4,7 @@
 // beside the configuration. ci.yml's status-config job proves Gatus accepts the file.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import {
   IPFS_GATEWAYS,
@@ -72,4 +72,25 @@ test("reads the disk usage where the image serves it, and warns at 80 %", () => 
   assert.ok(status("disk-usage.sh").includes('\\"used_percent\\":%d'), "disk-usage.sh answers no used_percent")
   // Gatus reads a number it cannot find as 0, and 0 is under 80: has() must come with the limit.
   assert.match(config, /^ {6}- "has\(\[BODY\]\.used_percent\) == true"\n {6}- "\[BODY\]\.used_percent < 80"$/m)
+})
+
+// The page carries its logo as a data URI, so that it needs nothing from the web app to show it.
+// The line is a copy of the web app's icon: this fails when the icon changes and the copy does not.
+test("shows the web app's icon as the logo, and its favicons by their public paths", () => {
+  const web = (file) => resolve(import.meta.dirname, "../../apps/web/public", file)
+  const logo = `data:image/png;base64,${readFileSync(web("apple-touch-icon.png")).toString("base64")}`
+  assert.ok(config.includes(`\n  logo: ${logo}\n`), `ui.logo is not apps/web/public/apple-touch-icon.png. Write:\n  logo: ${logo}`)
+  // Exactly these three keys under ui.favicon, each the web app's own file on the origin of
+  // ui.link.
+  const origin = config.match(/^ {2}link: (https:\/\/\S+)$/m)?.[1]
+  assert.ok(origin, "config.yaml has no ui.link")
+  const block = config.match(/^ {2}favicon:\n((?: {4}\S.*\n|\n)+)/m)?.[1] ?? ""
+  assert.deepEqual(block.split("\n").map((line) => line.trim()).filter(Boolean), [
+    `default: ${origin}/favicon.ico`,
+    `size16x16: ${origin}/favicon-16x16.png`,
+    `size32x32: ${origin}/favicon-32x32.png`,
+  ])
+  for (const file of ["favicon.ico", "favicon-16x16.png", "favicon-32x32.png"]) {
+    assert.ok(existsSync(web(file)), `apps/web/public has no ${file}`)
+  }
 })
