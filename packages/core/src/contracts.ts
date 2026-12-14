@@ -57,6 +57,8 @@ export const CONTRACTS = {
     deployBlock: 24_749_707n,
   },
   sanctionsList: {
+    // Legacy Chainalysis sanctions oracle. Chainalysis stopped updating this contract
+    // in March 2026, so designations and removals after that date are not reflected on-chain.
     address: "0x40C57923924B5c5c5455c48D93317139ADDaC8fb",
     chain: "mainnet",
     startBlock: 14_356_508n,
