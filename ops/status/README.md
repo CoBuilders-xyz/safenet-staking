@@ -106,12 +106,12 @@ variable, then without Slack and the webhook key.
 
 ## Deploy on Railway
 
-Railway's settings for the service are in `.railway/railway.ts`: the health check on `/health`,
-and the volume `gatus-volume` at `/data`, 50 GB as on staging. Railway does not read that file on
-a deploy, and a new service cannot use a `railway.toml`. The Railway CLI compares the file with
-the linked project and applies the difference. The file imports `railway/iac`, which
+Railway's settings for the service are in `.railway/railway.ts`: the Dockerfile build, the health
+check on `/health`, and the volume `gatus-volume` at `/data`, 1 GB. Railway does not read that
+file on a deploy, and a new service cannot use a `railway.toml`. The Railway CLI compares the
+file with the linked project and applies the difference. The file imports `railway/iac`, which
 `pnpm install` at the repository root provides. Use a CLI that has `railway config`; 5.71.0 was
-used here. A Hobby workspace allows 5 GB of volume, so the workspace must be Pro or above.
+used here.
 
 1. Create a project with a service named `gatus` from this repository, and set the service's root
    directory to `ops/status`. Railway builds the `Dockerfile` it finds there.
@@ -130,10 +130,18 @@ used here. A Hobby workspace allows 5 GB of volume, so the workspace must be Pro
 6. Set the repository variable `STATUS_URL` to `https://status.safenet.cobuilders.xyz`, for the
    weekly export.
 
-After a change to `.railway/railway.ts`, run the plan and the apply again, on staging first, and
-stop if the plan marks any change as destructive. On 2026-12-14 the staging project, whose
-service and volume existed already, took the health check from this file, and the plan after it
-showed no difference. A project with no volume has not been tried.
+After a change to `.railway/railway.ts`, run the plan and the apply again, and stop if the plan
+marks any change as destructive. On 2026-12-14 the staging project, whose service and volume
+existed already, took the builder and the health check from this file. Its volume is 50 GB,
+Railway's default there, and Railway cannot make a volume smaller. So on staging the plan marks
+the size, 50000 to 1000 MB, as destructive: do not apply the file there while that volume
+exists. The file requests a 1 GB volume. Creating a volume with this setting has not been tried.
+
+Watch the volume's usage. On staging's 50 GB volume, Railway's disk metric grew by about 25 MB a
+day from 2026-12-09 to 2026-12-14, at a steady rate. Gatus keeps a fixed number of results and
+events per check, but that alone does not say when the growth stops, and how long a 1 GB volume
+lasts is not known. To grow the volume, raise `sizeMB` above the live size, run the plan, and
+apply only if it marks no change as destructive.
 
 To check a change before it merges, run `bash ops/status/check-config.sh`. It needs Docker and no
 secret. CI runs it as the `status-config` job of `ci.yml`.
