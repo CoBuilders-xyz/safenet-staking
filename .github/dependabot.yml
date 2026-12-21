@@ -89,6 +89,14 @@ updates:
           - "@graphql-codegen/*"
         update-types:
           - "major"
+      react-major:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - "major"
       i18next-major:
         patterns:
           - "i18next"
