@@ -5,16 +5,137 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 10
+    # The groups below give about twenty pull requests on the first run.
+    open-pull-requests-limit: 20
+    # A dependency joins the first group that matches it, so the specific groups come before the
+    # two catch-all groups at the end. A major that matches no major group gets its own pull
+    # request. Groups apply to version updates only: security updates stay one pull request each.
+    # Dependabot reads a 0.x bump of the second number as minor, so 0.4 to 0.5 lands in a minor
+    # group.
     groups:
-      production-deps:
+      # The wallet and signing stack, reviewed on its own. @tanstack/react-query is here because
+      # wagmi's hook types are built on it: a react-query minor alone changes their shape.
+      wallet:
+        patterns:
+          - "viem"
+          - "wagmi"
+          - "@wagmi/*"
+          - "ox"
+          - "@walletconnect/*"
+          - "@reown/*"
+          - "@safe-global/*"
+          - "@tanstack/react-query"
+        update-types:
+          - "minor"
+          - "patch"
+      wallet-major:
+        patterns:
+          - "viem"
+          - "wagmi"
+          - "@wagmi/*"
+          - "ox"
+          - "@walletconnect/*"
+          - "@reown/*"
+          - "@safe-global/*"
+          - "@tanstack/react-query"
+        update-types:
+          - "major"
+      # The Workers toolchain releases together: the cf CLI, its Vite plugin, miniflare and the
+      # runtime types.
+      cloudflare:
+        patterns:
+          - "cf"
+          - "miniflare"
+          - "@cloudflare/*"
+        update-types:
+          - "minor"
+          - "patch"
+      # A lint release can add rules that fail on existing code, so lint updates stay apart from
+      # the other development updates.
+      lint:
+        patterns:
+          - "eslint"
+          - "@eslint/*"
+          - "eslint-plugin-*"
+          - "typescript-eslint"
+          - "globals"
+        update-types:
+          - "minor"
+          - "patch"
+      # Majors of packages that must move together, so that each pull request can pass alone.
+      lint-major:
+        patterns:
+          - "eslint"
+          - "@eslint/*"
+          - "eslint-plugin-*"
+          - "typescript-eslint"
+          - "globals"
+        update-types:
+          - "major"
+      vite-major:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+        update-types:
+          - "major"
+      vitest-major:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+        update-types:
+          - "major"
+      graphql-codegen-major:
+        patterns:
+          - "@graphql-codegen/*"
+        update-types:
+          - "major"
+      react-major:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - "major"
+      i18next-major:
+        patterns:
+          - "i18next"
+          - "react-i18next"
+        update-types:
+          - "major"
+      production-minor-patch:
         dependency-type: "production"
         patterns:
           - "*"
-      development-deps:
+        update-types:
+          - "minor"
+          - "patch"
+      development-minor-patch:
         dependency-type: "development"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    # Only versions that cannot work with the current toolchain. These rules also hold back a
+    # security update that exists only in an ignored range; the weekly `pnpm audit` still reports
+    # such an advisory.
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1, and the declaration build of tsup
+      # (rollup-plugin-dts) needs the compiler API that TypeScript 7 no longer ships.
+      - dependency-name: "typescript"
+        versions:
+          - ">=7.0.0"
+      # graph-cli 0.98.1 compiles with AssemblyScript 0.19.23, and matchstick 0.6.0 calls
+      # assemblyscript/bin/asc, which later releases renamed to bin/asc.js.
+      - dependency-name: "assemblyscript"
+        versions:
+          - ">=0.20.0"
+      # graphql-request, the GraphQL client of apps/web, declares graphql 14 to 16 as its peer
+      # range in its latest release (7.4.0).
+      - dependency-name: "graphql"
+        versions:
+          - ">=17.0.0"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

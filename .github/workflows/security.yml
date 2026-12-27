@@ -44,7 +44,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       # pnpm audit reads the lockfile only, so no install is needed. It fails on high and
       # critical advisories. No `|| true`: an audit that cannot fail is not an audit.
       - name: Audit dependencies (high severity and above)
